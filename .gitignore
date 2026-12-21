@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js
+.next/
+out/
+build/
+dist/
+next-env.d.ts
+
+# TypeScript
+*.tsbuildinfo
+
+# Environment variables (never commit real secrets)
+.env
+.env*.local
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Testing & coverage
+coverage/
+.nyc_output/
+
+# Supabase local temp
+supabase/.branches
+supabase/.temp
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.pem
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.sw?
+
+# Local research & scoring system analysis
+RESEARCH_ANALYSIS_AND_SCORING_SYSTEM.md
