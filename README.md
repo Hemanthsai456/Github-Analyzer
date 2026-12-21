@@ -1,6 +1,6 @@
-# Codexa — GitHub Profile Intelligence & Recruiter Audit
+# GitHub Analyzer — GitHub Profile Intelligence & Recruiter Audit
 
-Codexa is a Next.js 15 web application that analyzes any public GitHub profile to produce a **700-point deterministic `GitScore`**, an **AI-powered recruiter critique & brand rewrite** (via Google Gemini 2.5 Flash), a **per-repository audit**, and an **actionable project roadmap**.
+GitHub Analyzer is a Next.js 15 web application that analyzes any public GitHub profile to produce a **700-point deterministic `GitScore`**, an **AI-powered recruiter critique & brand rewrite** (via Google Gemini 2.5 Flash), a **per-repository audit**, and an **actionable project roadmap**.
 
 ---
 

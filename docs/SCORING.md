@@ -1,6 +1,6 @@
 # Scoring System (`GitScore` — 700-Point Rubric)
 
-Codexa's current deterministic scorer lives in `src/lib/git-score.ts` (`computeGitScore`). It evaluates **active repositories** (non-fork, non-archived) across **5 categories**, each capped at **140 points** for a maximum total of **700 points**.
+GitHub Analyzer's current deterministic scorer lives in `src/lib/git-score.ts` (`computeGitScore`). It evaluates **active repositories** (non-fork, non-archived) across **5 categories**, each capped at **140 points** for a maximum total of **700 points**.
 
 ---
 

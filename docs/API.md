@@ -1,6 +1,6 @@
 # API Reference
 
-Codexa exposes two Next.js App Router API endpoints under `src/app/api/`.
+GitHub Analyzer exposes two Next.js App Router API endpoints under `src/app/api/`.
 
 ---
 

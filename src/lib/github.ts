@@ -72,7 +72,7 @@ export async function fetchGitHubData(username: string): Promise<GitHubData> {
   const token = process.env.GITHUB_TOKEN?.trim();
   const headers: HeadersInit = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "Codexa-Analyzer",
+    "User-Agent": "GitHub-Analyzer",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 

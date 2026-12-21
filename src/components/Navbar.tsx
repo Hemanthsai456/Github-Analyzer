@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseGithubUrl } from "@/lib/github";
-import { Loader2, Search } from "lucide-react";
+import { GitBranch, Loader2, Search } from "lucide-react";
 
 interface NavbarProps {
   showSearch?: boolean;
@@ -32,15 +32,12 @@ export function Navbar({
     <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5 text-left">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/codexa-logo.png"
-            alt="Codexa"
-            className="h-8 w-8 rounded-lg border border-zinc-800 object-cover"
-          />
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+            <GitBranch className="h-4 w-4" />
+          </div>
           <div>
             <span className="text-sm font-bold tracking-tight text-white">
-              Codexa
+              GitHub Analyzer
             </span>
             <span className="ml-2 hidden rounded-md border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 sm:inline-block">
               v2

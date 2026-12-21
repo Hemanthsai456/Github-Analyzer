@@ -39,7 +39,7 @@ export function SettingsModal({
               Google AI Studio Key Override (Optional)
             </label>
             <p className="mt-1 text-xs text-zinc-500">
-              By default, Codexa uses the server&apos;s <code className="font-mono">GEMINI_API_KEY</code> in <code className="font-mono">.env</code>.
+              By default, GitHub Analyzer uses the server&apos;s <code className="font-mono">GEMINI_API_KEY</code> in <code className="font-mono">.env</code>.
               You can optionally supply a personal <code className="font-mono">AIza...</code> key here (stored in your browser).
             </p>
             <input

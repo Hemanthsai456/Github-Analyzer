@@ -13,12 +13,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Codexa — GitHub Profile Intelligence",
+  title: "GitHub Analyzer — GitHub Profile Intelligence",
   description:
     "Analyze any GitHub profile with a 700-point deterministic GitScore, AI recruiter critique, repository audit, and brand rewrite studio.",
-  icons: {
-    icon: "/codexa-logo.png",
-  },
 };
 
 export default function RootLayout({

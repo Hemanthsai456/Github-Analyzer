@@ -1,6 +1,6 @@
 # Architecture Overview
 
-Codexa is built on **Next.js 15 (App Router)** with a clear separation between public GitHub data collection, deterministic scoring, and optional LLM-powered career coaching.
+GitHub Analyzer is built on **Next.js 15 (App Router)** with a clear separation between public GitHub data collection, deterministic scoring, and optional LLM-powered career coaching.
 
 ---
 
