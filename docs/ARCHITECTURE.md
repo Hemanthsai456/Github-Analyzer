@@ -17,7 +17,7 @@ User Input (username / github.com URL)
         ├──► fetchGitHubData()   -> GitHub REST API (/users, /repos)
         │                        -> raw.githubusercontent.com (README.md)
         ├──► computeGitScore()   -> Deterministic 700-pt scoring [src/lib/git-score.ts]
-        └──► runGeminiAnalysis() -> Gemini 2.5 Flash JSON schema [src/lib/gemini.ts]
+        └──► runGeminiAnalysis() -> Gemini 3.5 Flash Lite JSON schema [src/lib/gemini.ts]
         │
         ▼
   FullReport JSON -> Dashboard UI [src/app/dashboard/page.tsx]
@@ -40,7 +40,7 @@ User Input (username / github.com URL)
 - Computes 5 independent category scores (each clamped `0–140`, summing to `0–700`) and assigns a display tier. See [SCORING.md](SCORING.md) for exact formulas.
 
 ### 3. AI Analysis (`src/lib/gemini.ts`)
-- Calls `gemini-2.5-flash` (`generateContent`) with `responseMimeType: "application/json"` and a strict `responseSchema` matching `AIAnalysis` in `src/lib/types.ts`.
+- Calls `gemini-3.5-flash-lite` (`generateContent`) with `responseMimeType: "application/json"` and a strict `responseSchema` matching `AIAnalysis` in `src/lib/types.ts`.
 - Gracefully degrades if `GEMINI_API_KEY` is missing or fails: `/api/analyze` still returns `github` and `gitScore` with `ai: null` and a descriptive `aiError`.
 
 ### 4. Dashboard UI (`src/app/dashboard/page.tsx` & `src/components/*`)

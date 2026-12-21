@@ -40,13 +40,13 @@ export function SettingsModal({
             </label>
             <p className="mt-1 text-xs text-zinc-500">
               By default, GitHub Analyzer uses the server&apos;s <code className="font-mono">GEMINI_API_KEY</code> in <code className="font-mono">.env</code>.
-              You can optionally supply a personal <code className="font-mono">AIza...</code> key here (stored in your browser).
+              You can optionally supply a personal <code className="font-mono">AQ...</code> or <code className="font-mono">AIza...</code> key here (stored in your browser).
             </p>
             <input
               type="password"
               value={apiKey}
               onChange={(e) => onSaveApiKey(e.target.value)}
-              placeholder="AIzaSy..."
+              placeholder="AQ... or AIza..."
               className="mt-2.5 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 font-mono text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
             />
           </div>

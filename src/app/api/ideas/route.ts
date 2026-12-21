@@ -33,7 +33,7 @@ Skills to showcase/fill gaps: ${missingSkills.join(", ")}.
 Return strict JSON array of 4 objects with: title, tagline, difficulty ("Intermediate" or "Advanced"), stack (array of 3-5 strings), whyItHelps (1 sentence), deliverables (array of 3 crisp milestones).`;
 
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`,
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent`,
           {
             method: "POST",
             headers: {

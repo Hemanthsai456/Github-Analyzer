@@ -25,7 +25,7 @@ export async function POST(request: Request) {
 
     if (!key) {
       aiError =
-        "No Gemini API key configured. Add a valid Google AI Studio key (AIza...) in .env or Settings to unlock AI recruiter insights.";
+        "No Gemini API key configured. Add a valid Google AI Studio / Gemini API key (AQ... or AIza...) in .env or Settings to unlock AI recruiter insights.";
     } else {
       try {
         ai = await runGeminiAnalysis(github, key);

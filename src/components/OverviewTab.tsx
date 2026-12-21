@@ -30,7 +30,7 @@ export function OverviewTab({ report }: OverviewTabProps) {
               </h3>
               <p className="text-sm text-amber-200/80">
                 {aiError ||
-                  "Add a valid Google AI Studio API key (starting with AIza...) in .env or Settings to generate AI recruiter insights."}
+                  "Add a valid Gemini API key (AQ... or AIza...) in .env or Settings to generate AI recruiter insights."}
               </p>
             </div>
           </div>

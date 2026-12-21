@@ -6,7 +6,7 @@ GitHub Analyzer exposes two Next.js App Router API endpoints under `src/app/api/
 
 ## `POST /api/analyze`
 
-Fetches a user's public GitHub profile and repositories, computes the deterministic 700-point `GitScore`, and optionally runs a Gemini 2.5 Flash recruiter analysis.
+Fetches a user's public GitHub profile and repositories, computes the deterministic 700-point `GitScore`, and optionally runs a Gemini 3.5 Flash Lite recruiter analysis.
 
 ### Request Body (`application/json`)
 

@@ -7,7 +7,7 @@ GitHub Analyzer is a Next.js 15 web application that analyzes any public GitHub 
 ## Features
 
 - **700-Point Deterministic `GitScore`**: Evaluates 5 categories (`Repository Quality`, `Activity & Consistency`, `Community Impact`, `Technical Breadth`, `Profile Completeness`), each scored `0–140`.
-- **AI Recruiter Critique (`gemini-2.5-flash`)**: Generates a 30-second recruiter first impression, detailed assessment, top 5 strengths/weaknesses, missing skills, and per-repo ratings.
+- **AI Recruiter Critique (`gemini-3.5-flash-lite`)**: Generates a 30-second recruiter first impression, detailed assessment, top 5 strengths/weaknesses, missing skills, and per-repo ratings.
 - **Brand Rewrite Studio**: Rewrites your GitHub bio, LinkedIn headline & About section, and generates a complete GitHub profile `README.md` template.
 - **Repository Audit & Roadmap**: Inspects non-fork repositories, fetches `README.md` excerpts via `raw.githubusercontent.com` (zero GitHub API rate-limit cost), and generates tailored portfolio project ideas.
 - **Bring Your Own Key (Optional)**: Supports `GEMINI_API_KEY` in `.env` or per-request via the in-app Settings modal.
@@ -18,7 +18,7 @@ GitHub Analyzer is a Next.js 15 web application that analyzes any public GitHub 
 
 - **Framework**: Next.js 15 (`App Router`, React 19, TypeScript 5.8)
 - **Styling**: Tailwind CSS v4, `lucide-react`
-- **AI**: Google Gemini API (`gemini-2.5-flash`)
+- **AI**: Google Gemini API (`gemini-3.5-flash-lite`)
 - **Data**: GitHub REST API v3 & `raw.githubusercontent.com`
 - **Database/Config (optional)**: `@supabase/supabase-js`, `@supabase/ssr`
 
@@ -40,7 +40,7 @@ Copy `.env.example` to `.env` and add your keys:
 cp .env.example .env
 ```
 
-- `GEMINI_API_KEY` *(required for AI insights)* — Google AI Studio API key (`AIza...`).
+- `GEMINI_API_KEY` *(required for AI insights)* — Google AI Studio / Gemini API key (`AQ...` or `AIza...`).
 - `GITHUB_TOKEN` *(recommended)* — GitHub Personal Access Token (`public_repo` read-only) to increase the GitHub API rate limit from **60 req/hr** to **5,000 req/hr**.
 
 ### 3. Run the Development Server
@@ -89,7 +89,7 @@ npm run start
 │   │   ├── ScoreRing.tsx          # 700-pt circular score visualization
 │   │   └── SettingsModal.tsx      # Client-side Gemini API key settings
 │   └── lib/
-│       ├── gemini.ts              # Gemini 2.5 Flash structured JSON prompt & client
+│       ├── gemini.ts              # Gemini 3.5 Flash Lite structured JSON prompt & client
 │       ├── git-score.ts           # Deterministic 700-pt GitScore engine
 │       ├── github.ts              # URL parser, GitHub API & README fetcher
 │       ├── types.ts               # Shared TypeScript interfaces
