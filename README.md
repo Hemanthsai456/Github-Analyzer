@@ -65,7 +65,9 @@ npm run start
 
 - [Architecture Overview](docs/ARCHITECTURE.md) — App Router structure, data flow, and component breakdown.
 - [Scoring System (`GitScore`)](docs/SCORING.md) — Exact breakdown of the 700-point deterministic scoring rubric and tiers.
+- [Recruiter-POV Scoring Plan (v2.0)](docs/RECRUITER_SCORING_PLAN.md) — Draft plan for the 1000-point Recruiter-Signal Index.
 - [API Reference](docs/API.md) — Request/response contracts for `/api/analyze` and `/api/ideas`.
+- [Research & References](docs/REFERENCES.md) — Empirical papers, standards, and compliance sources behind the scoring design.
 
 ---
 
