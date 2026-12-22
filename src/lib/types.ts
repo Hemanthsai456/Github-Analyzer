@@ -216,11 +216,7 @@ export interface RecruiterScoreResult {
 }
 
 export interface AIAnalysis {
-  overallScore: number;
-  careerReadinessScore: number;
-  codingConsistency: number;
-  documentationQuality: number;
-  profileCompleteness: number;
+  evidenceCitations: string[];
   recruiterFirstImpression: string;
   recruiterImpression: string;
   biggestCareerMistake: string;
@@ -234,7 +230,7 @@ export interface AIAnalysis {
   missingSkills: string[];
   repoRatings: {
     name: string;
-    score: number;
+    assessment: "Strong" | "Solid" | "Needs Hygiene" | "Starter";
     note: string;
   }[];
   suggestions: string[];
@@ -251,6 +247,7 @@ export interface AIAnalysis {
 export interface FullReport {
   github: GitHubData;
   gitScore: GitScoreResult;
+  recruiterScore?: RecruiterScoreResult;
   ai: AIAnalysis | null;
   aiError?: string;
   analyzedAt: string;

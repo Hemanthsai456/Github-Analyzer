@@ -166,8 +166,18 @@ export function RepositoriesTab({ report }: RepositoriesTabProps) {
                     </a>
 
                     {rating ? (
-                      <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-300">
-                        {rating.score}/100
+                      <span
+                        className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                          rating.assessment === "Strong"
+                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                            : rating.assessment === "Solid"
+                              ? "border-sky-500/30 bg-sky-500/10 text-sky-300"
+                              : rating.assessment === "Needs Hygiene"
+                                ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                                : "border-zinc-700 bg-zinc-800 text-zinc-300"
+                        }`}
+                      >
+                        {rating.assessment}
                       </span>
                     ) : null}
                   </div>

@@ -11,8 +11,8 @@
 | Step | Scope | Key Files | Status |
 |---|---|---|---|
 | **Step 1** | v2.0 Types & Two-Mode GitHub Data Layer | `src/lib/types.ts`, `src/lib/github.ts`, `src/app/api/analyze/route.ts` | ✅ Completed |
-| **Step 2** | Deterministic 1000-pt Scoring Engine & Confidence Gate | `src/lib/git-score.ts`, `src/lib/types.ts` | ⏳ Pending |
-| **Step 3** | Bounded AI Recruiter Brief (Zero LLM Numeric Scores) | `src/lib/gemini.ts`, `src/app/api/analyze/route.ts` | ⏳ Pending |
+| **Step 2** | Deterministic 1000-pt Scoring Engine & Confidence Gate | `src/lib/git-score.ts`, `src/lib/types.ts`, `src/app/api/analyze/route.ts` | ✅ Completed |
+| **Step 3** | Bounded AI Recruiter Brief (Zero LLM Numeric Scores) | `src/lib/gemini.ts`, `src/lib/types.ts`, `OverviewTab.tsx`, `RepositoriesTab.tsx` | ✅ Completed |
 | **Step 4** | Recruiter-First Dashboard UI (4 Pillars + Proof Links) | `ScoreRing.tsx`, `OverviewTab.tsx`, `RepositoriesTab.tsx`, `page.tsx`, `dashboard/page.tsx` | ⏳ Pending |
 | **Step 5** | User-Token Deep Scan Controls & Privacy Notice | `src/lib/client-settings.ts`, `SettingsModal.tsx`, `Navbar.tsx`, `dashboard/page.tsx` | ✅ Completed |
 | **Step 6** | Docs Sync, Typecheck, Build & End-to-End Verification | `README.md`, `docs/SCORING.md`, `docs/API.md`, `docs/ARCHITECTURE.md` | ⏳ Pending |

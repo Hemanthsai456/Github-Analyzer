@@ -67,28 +67,33 @@ export function OverviewTab({ report }: OverviewTabProps) {
 
   return (
     <div className="space-y-6">
-      {/* AI Sub-scores KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          { label: "AI Overall", value: ai.overallScore },
-          { label: "Career Readiness", value: ai.careerReadinessScore },
-          { label: "Consistency", value: ai.codingConsistency },
-          { label: "Documentation", value: ai.documentationQuality },
-        ].map((kpi) => (
-          <div
-            key={kpi.label}
-            className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-4"
-          >
-            <span className="text-xs font-medium text-zinc-400">{kpi.label}</span>
-            <div className="mt-2 flex items-baseline gap-1">
-              <span className="font-mono text-2xl font-bold text-white tabular-nums">
-                {kpi.value}
+      {/* Deterministic Recruiter-Signal Pillar KPI Strip (no LLM-invented scores) */}
+      {report.recruiterScore && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {report.recruiterScore.pillars.map((pillar) => (
+            <div
+              key={pillar.key}
+              className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-4"
+            >
+              <span className="line-clamp-1 text-xs font-medium text-zinc-400">
+                {pillar.label}
               </span>
-              <span className="font-mono text-xs text-zinc-500">/100</span>
+              <div className="mt-2 flex items-baseline gap-1">
+                <span className="font-mono text-2xl font-bold text-white tabular-nums">
+                  {pillar.score}
+                </span>
+                <span className="font-mono text-xs text-zinc-500">/{pillar.max}</span>
+              </div>
+              <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-zinc-800">
+                <div
+                  className="h-full rounded-full bg-emerald-500"
+                  style={{ width: `${pillar.percent}%` }}
+                />
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* Recruiter First Impression + Full Assessment */}
       <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-6">
@@ -96,7 +101,17 @@ export function OverviewTab({ report }: OverviewTabProps) {
           <Sparkles className="h-4 w-4" />
           Recruiter First Impression
         </div>
-        <p className="mt-2 text-lg font-medium leading-snug text-white">
+        {ai.evidenceCitations?.length > 0 && (
+          <ul className="mt-3 space-y-1 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3 text-xs text-zinc-300">
+            {ai.evidenceCitations.map((cite, i) => (
+              <li key={i} className="flex gap-2">
+                <span className="font-mono text-emerald-400">•</span>
+                <span>{cite}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-lg font-medium leading-snug text-white">
           “{ai.recruiterFirstImpression}”
         </p>
         <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-zinc-300">

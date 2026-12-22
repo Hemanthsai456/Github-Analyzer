@@ -1,6 +1,559 @@
-import type { CategoryScore, GitHubData, GitHubRepo, GitScoreResult } from "./types";
+import type {
+  CategoryScore,
+  ContributingFork,
+  EvidenceLink,
+  FlagshipRepoInspection,
+  GitHubData,
+  GitHubRepo,
+  GitScoreResult,
+  IntegrityFlag,
+  PillarScore,
+  RecruiterScoreResult,
+} from "./types";
 
 const MAX_PER_CATEGORY = 140;
+
+// =============================================================================
+// v2.0 — Deterministic 1000-Point Recruiter-Signal Index (RSI)
+// =============================================================================
+
+export function computeRecruiterScore(data: GitHubData): RecruiterScoreResult {
+  const {
+    profile,
+    repos,
+    contributingForks = [],
+    flagshipInspections = [],
+    collaboration,
+    profileReadme,
+    contributionWindow,
+    analysisMeta,
+    totalForks,
+  } = data;
+
+  const activeRepos = repos.filter((r) => !r.archived && !r.fork);
+  const inspectedRepos = flagshipInspections.filter((r) => r.treeInspected);
+  const mergedPRs = collaboration?.mergedExternalPRs ?? 0;
+  const reviews = collaboration?.codeReviewsGiven ?? 0;
+  const solvedIssues = collaboration?.issuesResolved ?? 0;
+  const activeWeeks12m = contributionWindow?.activeWeeks12m ?? 0;
+  const totalCommits12m = contributionWindow?.totalCommitContributions ?? 0;
+
+  // Integrity checks & anti-gaming flags
+  const integrityFlags: IntegrityFlag[] = [];
+  const hasBurstAnomaly = flagshipInspections.some(
+    (r) => r.commitSampleSize >= 6 && r.burst48hRatio > 0.7,
+  );
+  const hasSkewAnomaly = flagshipInspections.some(
+    (r) => r.commitSampleSize >= 4 && r.authorCommitterSkewDays > 14,
+  );
+  const cadenceMultiplier = hasBurstAnomaly || hasSkewAnomaly ? 0.75 : 1.0;
+
+  if (hasBurstAnomaly) {
+    integrityFlags.push({
+      severity: "warning",
+      code: "BURST_ANOMALY",
+      message:
+        "Over 70% of sampled commits in at least one flagship repo occurred inside a 48-hour window (0.75x cadence adjustment applied).",
+    });
+  }
+  if (hasSkewAnomaly) {
+    integrityFlags.push({
+      severity: "warning",
+      code: "DATE_SKEW",
+      message:
+        "Notable gap detected between Git author dates and committer dates in sampled commits (0.75x cadence adjustment applied).",
+    });
+  }
+
+  const aiTraceSet = new Set<string>();
+  for (const r of flagshipInspections) {
+    for (const t of r.aiTraces) aiTraceSet.add(t);
+  }
+  if (aiTraceSet.size > 0) {
+    integrityFlags.push({
+      severity: "info",
+      code: "AI_AGENT_TRACES",
+      message: `AI-assisted workflow signals detected (${Array.from(aiTraceSet).join(", ")}). Context only — not penalized; quality is evaluated via tests, CI, and third-party reviews.`,
+    });
+  }
+
+  if (profileReadme?.badgeOnlyOrHeavy) {
+    integrityFlags.push({
+      severity: "info",
+      code: "PROFILE_README_BADGE_WALL",
+      message:
+        "Profile README is heavily weighted toward decorative stat/trophy badges rather than project navigation.",
+    });
+  }
+
+  if (analysisMeta?.rateLimitedPartial) {
+    integrityFlags.push({
+      severity: "warning",
+      code: "RATE_LIMITED_PARTIAL",
+      message:
+        "Some repository or search inspections hit GitHub API rate limits. Add a personal GitHub token in Settings for a complete Deep Scan.",
+    });
+  }
+
+  // Data Sufficiency Gate
+  const isInsufficient =
+    activeRepos.length < 2 &&
+    contributingForks.length === 0 &&
+    mergedPRs === 0 &&
+    activeWeeks12m < 4 &&
+    totalCommits12m < 20;
+
+  // Confidence badge
+  let confidence: RecruiterScoreResult["confidence"] = "Low";
+  if (
+    !analysisMeta?.rateLimitedPartial &&
+    inspectedRepos.length >= 3 &&
+    (contributionWindow?.source === "graphql" || collaboration?.searchSucceeded)
+  ) {
+    confidence = "High";
+  } else if (
+    !analysisMeta?.rateLimitedPartial &&
+    (inspectedRepos.length >= 1 || contributingForks.length > 0)
+  ) {
+    confidence = "Medium";
+  }
+
+  // Compute the 4 independent pillars
+  const craftPillar = computeCraftPillar(flagshipInspections);
+  const collabPillar = computeCollaborationPillar(
+    mergedPRs,
+    reviews,
+    solvedIssues,
+    contributingForks,
+    collaboration?.prLinks ?? [],
+    collaboration?.reviewLinks ?? [],
+    collaboration?.issueLinks ?? [],
+  );
+  const depthPillar = computeDepthPillar(flagshipInspections, activeRepos);
+  const navCadencePillar = computeNavigationCadencePillar(
+    profile,
+    activeRepos,
+    flagshipInspections,
+    profileReadme,
+    contributionWindow,
+    totalForks,
+    cadenceMultiplier,
+  );
+
+  if (collabPillar.score === 0 || isInsufficient) {
+    integrityFlags.push({
+      severity: "info",
+      code: "PRIVATE_WORK_INVISIBLE",
+      message:
+        "Public GitHub only reflects public activity; private/enterprise engineering work is not visible and should never be read as weakness.",
+    });
+  }
+
+  const pillars: PillarScore[] = [
+    craftPillar,
+    collabPillar,
+    depthPillar,
+    navCadencePillar,
+  ];
+
+  const total = isInsufficient
+    ? 0
+    : clamp(
+        pillars.reduce((sum, p) => sum + p.score, 0),
+        0,
+        1000,
+      );
+  const percent = isInsufficient ? 0 : Math.round((total / 1000) * 100);
+  const status: RecruiterScoreResult["status"] = isInsufficient
+    ? "INSUFFICIENT_PUBLIC_DATA"
+    : "SCORED";
+
+  const evidenceProfile = buildEvidenceProfile(
+    status,
+    craftPillar,
+    collabPillar,
+    depthPillar,
+    navCadencePillar,
+  );
+
+  return {
+    total,
+    max: 1000,
+    percent,
+    status,
+    confidence,
+    evidenceProfile,
+    pillars,
+    integrityFlags,
+    computedAt: new Date().toISOString(),
+  };
+}
+
+function computeCraftPillar(flagships: FlagshipRepoInspection[]): PillarScore {
+  const max = 350;
+  const n = flagships.length;
+  if (n === 0) {
+    return emptyPillar(
+      "craft",
+      "Engineering Craft & Hygiene",
+      max,
+      "Does this person write maintainable, tested, production-ready code?",
+      "No flagship public repositories available to inspect.",
+    );
+  }
+
+  // Use only successfully tree-inspected repos for tree-dependent checks so
+  // rate-limited requests do not unfairly depress a developer's ratios.
+  const inspected = flagships.filter((r) => r.treeInspected);
+  const tn = inspected.length;
+
+  const testScoreSum = inspected.reduce((sum, r) => {
+    if (r.hasTests && r.hasTestScript) return sum + 1;
+    if (r.hasTests) return sum + 0.75;
+    if (r.hasTestScript) return sum + 0.3;
+    return sum;
+  }, 0);
+  const testsPts = tn > 0 ? Math.round((testScoreSum / tn) * 110) : 0;
+
+  const ciCount = inspected.filter((r) => r.hasCI).length;
+  const ciPassCount = flagships.filter((r) => r.ciPassing === true).length;
+  const ciPts = Math.round((tn > 0 ? (ciCount / tn) * 70 : 0) + (ciPassCount / n) * 30);
+
+  const lintCount = inspected.filter((r) => r.hasLinterOrFormatter).length;
+  const secCount = inspected.filter((r) => r.hasSecurityOrDependabot).length;
+  const shaPinCount = inspected.filter((r) => r.hasShaPinnedActions).length;
+  const governanceCount = inspected.filter((r) => r.hasCodeownersOrContributing).length;
+  const qualityPts =
+    tn > 0
+      ? Math.round(
+          (lintCount / tn) * 35 +
+            (secCount / tn) * 20 +
+            (shaPinCount / tn) * 10 +
+            (governanceCount / tn) * 5,
+        )
+      : 0;
+
+  const reproCount = inspected.filter((r) => r.hasLockfile || r.hasDocker).length;
+  const relCount = flagships.filter((r) => r.hasReleases).length;
+  const reproPts = Math.round((tn > 0 ? (reproCount / tn) * 40 : 0) + (relCount / n) * 20);
+
+  // LICENSE is intentionally capped at 10 pts total (ratio across flagships).
+  const licenseCount = flagships.filter((r) => r.hasOsiLicense).length;
+  const licensePts = Math.round((licenseCount / n) * 10);
+
+  const score = clamp(testsPts + ciPts + qualityPts + reproPts + licensePts, 0, max);
+
+  const evidenceLinks: EvidenceLink[] = flagships
+    .filter((r) => r.hasTests || r.hasCI)
+    .slice(0, 4)
+    .map((r) => ({
+      label: r.name,
+      url: r.html_url,
+      meta: [
+        r.hasTests ? "tests" : null,
+        r.ciPassing === true ? "CI passing" : r.hasCI ? "CI config" : null,
+        r.hasShaPinnedActions ? "SHA-pinned" : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    }));
+
+  const treeLabel = tn > 0 ? `${tn}` : "0";
+  return {
+    key: "craft",
+    label: "Engineering Craft & Hygiene",
+    score,
+    max,
+    percent: Math.round((score / max) * 100),
+    question: "Does this person write maintainable, tested, production-ready code?",
+    signals: [
+      `${inspected.filter((r) => r.hasTests).length}/${treeLabel} inspected flagship repos have automated test files (${testsPts}/110 pts)`,
+      `${ciCount}/${treeLabel} have CI workflows; ${ciPassCount}/${n} with passing recent runs (${ciPts}/100 pts)`,
+      `${lintCount}/${treeLabel} have linter/formatter configs; ${secCount}/${treeLabel} Dependabot/SECURITY; ${shaPinCount}/${treeLabel} SHA-pinned actions (${qualityPts}/70 pts)`,
+      `${reproCount}/${treeLabel} have lockfiles/Docker; ${relCount}/${n} have releases (${reproPts}/60 pts)`,
+      `${licenseCount}/${n} have OSI LICENSE (${licensePts}/10 pts)`,
+    ],
+    evidenceLinks,
+  };
+}
+
+function computeCollaborationPillar(
+  mergedExternalPRs: number,
+  codeReviewsGiven: number,
+  issuesResolved: number,
+  contributingForks: ContributingFork[],
+  prLinks: EvidenceLink[],
+  reviewLinks: EvidenceLink[],
+  issueLinks: EvidenceLink[],
+): PillarScore {
+  const max = 300;
+  // Smooth diminishing-returns curves: max * (x / (x + k))
+  // Weight contributing forks dynamically by userCommitsCount rather than flat count.
+  const forkContributionWeight = contributingForks.reduce(
+    (sum, f) => sum + Math.min(1, f.userCommitsCount / 5),
+    0,
+  );
+  const effectivePRSignal = mergedExternalPRs + Math.min(3, forkContributionWeight);
+  const prPts = curve(effectivePRSignal, 5, 140);
+  const reviewPts = curve(codeReviewsGiven, 5, 80);
+  const issuePts = curve(issuesResolved, 6, 80);
+
+  const score = clamp(prPts + reviewPts + issuePts, 0, max);
+  const evidenceLinks = [...prLinks.slice(0, 3), ...reviewLinks.slice(0, 2), ...issueLinks.slice(0, 1)].slice(0, 6);
+
+  const signals =
+    score === 0
+      ? [
+          "No public external OSS activity detected (common for engineers working in private repos).",
+        ]
+      : [
+          `${mergedExternalPRs} merged external PRs + ${contributingForks.length} active contributing forks (${prPts}/140 pts)`,
+          `${codeReviewsGiven} code reviews given on others' PRs (${reviewPts}/80 pts)`,
+          `${issuesResolved} closed/resolved issues (${issuePts}/80 pts)`,
+        ];
+
+  return {
+    key: "collaboration",
+    label: "Third-Party Validation & Collaboration",
+    score,
+    max,
+    percent: Math.round((score / max) * 100),
+    question: "Have other engineers reviewed and accepted their work?",
+    signals,
+    evidenceLinks,
+  };
+}
+
+function computeDepthPillar(
+  flagships: FlagshipRepoInspection[],
+  activeRepos: GitHubRepo[],
+): PillarScore {
+  const max = 250;
+  const n = flagships.length;
+  if (n === 0) {
+    return emptyPillar(
+      "depth",
+      "Flagship System Depth & Ownership",
+      max,
+      "Can they architect, document, and sustain a complete system?",
+      "No flagship repositories available to evaluate depth.",
+    );
+  }
+
+  // End-to-end multi-layer architecture (90 pts)
+  const archRatioSum = flagships.reduce((sum, r) => {
+    const layerScore = Math.min(1, r.architectureLayers.length / 3) * 0.85;
+    const liveBonus = r.liveUrlOk === true ? 0.15 : 0;
+    return sum + Math.min(1, layerScore + liveBonus);
+  }, 0);
+  const archPts = Math.round((archRatioSum / n) * 90);
+
+  // Full README depth (70 pts)
+  const docsRatioSum = flagships.reduce((sum, r) => sum + r.readmeDepth.scoreRatio, 0);
+  const docsPts = Math.round((docsRatioSum / n) * 70);
+
+  // Substance-gated longevity (50 pts): span * activeDays * commitDepth * repoSizeFactor
+  // Ensures ~10 tiny commits spread over 3 months earns low longevity credit.
+  const longevitySum = flagships.reduce((sum, r) => {
+    const spanScore = Math.min(1, r.lifespanDays / 90);
+    const activeDayFactor = Math.min(1, r.activeCommitDays / 12);
+    const commitDepthFactor = Math.min(1, r.commitSampleSize / 15);
+    const sizeFactor = r.size >= 100 ? 1 : 0.4;
+    const substanceFactor =
+      r.commitSampleSize > 0 ? activeDayFactor * commitDepthFactor * sizeFactor : 0.15;
+    return sum + spanScore * substanceFactor;
+  }, 0);
+  const longevityPts = Math.round((longevitySum / n) * 50);
+
+  // Primary stack depth (40 pts): substantial repos only (size > 200KB), smooth curve
+  const substantialRepos = activeRepos.filter((r) => r.size > 200).length;
+  const stackPts = curve(substantialRepos, 3, 40);
+
+  const score = clamp(archPts + docsPts + longevityPts + stackPts, 0, max);
+
+  const multiLayerCount = flagships.filter((r) => r.architectureLayers.length >= 2).length;
+  const liveCount = flagships.filter((r) => r.liveUrlOk === true).length;
+  const deepDocCount = flagships.filter((r) => r.readmeDepth.scoreRatio >= 0.6).length;
+
+  const evidenceLinks: EvidenceLink[] = flagships
+    .slice(0, 4)
+    .map((r) => ({
+      label: r.name,
+      url: r.liveUrlOk && r.homepage ? r.homepage : r.html_url,
+      meta: `${r.architectureLayers.length} layers · ${r.activeCommitDays} active days · ${r.lifespanDays}d span`,
+    }));
+
+  return {
+    key: "depth",
+    label: "Flagship System Depth & Ownership",
+    score,
+    max,
+    percent: Math.round((score / max) * 100),
+    question: "Can they architect, document, and sustain a complete system?",
+    signals: [
+      `${multiLayerCount}/${n} flagship repos span multiple stack layers; ${liveCount} live URLs verified (${archPts}/90 pts)`,
+      `${deepDocCount}/${n} flagship repos have structured README depth (${docsPts}/70 pts)`,
+      `Substance-gated longevity across ${n} flagship repos (${longevityPts}/50 pts)`,
+      `${substantialRepos} substantial (>200 KB) non-fork repos (${stackPts}/40 pts)`,
+    ],
+    evidenceLinks,
+  };
+}
+
+function computeNavigationCadencePillar(
+  profile: GitHubData["profile"],
+  activeRepos: GitHubRepo[],
+  flagships: FlagshipRepoInspection[],
+  profileReadme: GitHubData["profileReadme"],
+  contributionWindow: GitHubData["contributionWindow"],
+  totalForks: number,
+  cadenceMultiplier: number,
+): PillarScore {
+  const max = 100;
+
+  // Account README & Recruiter Navigation (45 pts)
+  const profileReadmePts = Math.round((profileReadme?.actionableScore ?? 0) * 25);
+
+  // Prefer actual GraphQL pinned repos, falling back to flagship repos then activeRepos.
+  const pinnedNames = contributionWindow?.pinnedRepoNames ?? [];
+  const pinnedRepos =
+    pinnedNames.length > 0
+      ? activeRepos.filter((r) => pinnedNames.includes(r.name))
+      : [];
+  const curatedPool =
+    pinnedRepos.length > 0
+      ? pinnedRepos
+      : flagships.length > 0
+        ? activeRepos.filter((r) => flagships.some((f) => f.full_name === r.full_name))
+        : activeRepos.slice(0, 6);
+
+  const curatedCount = curatedPool.filter(
+    (r) => (r.description && r.description.trim().length > 8) || !!r.homepage,
+  ).length;
+  const curatedPts =
+    curatedPool.length > 0 ? Math.round((curatedCount / curatedPool.length) * 15) : 0;
+  const portfolioPts = profile.blog && profile.blog.trim().length > 0 ? 5 : 0;
+  const navPts = clamp(profileReadmePts + curatedPts + portfolioPts, 0, 45);
+
+  // Burst-filtered shipping rhythm (40 pts)
+  const activeWeeks12m = contributionWindow?.activeWeeks12m ?? 0;
+  const cadencePts = Math.round(curve(activeWeeks12m, 12, 40) * cadenceMultiplier);
+
+  // Discounted fork/reuse context (15 pts) — 0 pts for followers/location/avatar
+  const reusePts = clamp(
+    Math.round(15 * (Math.log2(Math.max(0, totalForks) + 1) / 5)),
+    0,
+    15,
+  );
+
+  const score = clamp(navPts + cadencePts + reusePts, 0, max);
+
+  const evidenceLinks: EvidenceLink[] = [];
+  if (profileReadme?.exists && profileReadme.url) {
+    evidenceLinks.push({
+      label: `${profile.login}/${profile.login} Profile README`,
+      url: profileReadme.url,
+      meta: profileReadme.badgeOnlyOrHeavy ? "badge-heavy" : "navigation",
+    });
+  }
+  if (profile.blog && /^https?:\/\//i.test(profile.blog)) {
+    evidenceLinks.push({
+      label: "Portfolio / Website",
+      url: profile.blog,
+    });
+  }
+
+  return {
+    key: "navigation_cadence",
+    label: "Recruiter Navigation & Cadence",
+    score,
+    max,
+    percent: Math.round((score / max) * 100),
+    question: "Do they ship steadily, and is the profile easy to navigate in 30 seconds?",
+    signals: [
+      `Account README (${profileReadme?.exists ? (profileReadme.badgeOnlyOrHeavy ? "badge-heavy" : "present") : "missing"}) + curated repos + portfolio (${navPts}/45 pts)`,
+      `${activeWeeks12m} active weeks in last 12 months${cadenceMultiplier < 1 ? " (burst/skew adjusted)" : ""} (${cadencePts}/40 pts)`,
+      `${totalForks} external forks reuse context (${reusePts}/15 pts; 0 pts for followers/bio cosmetics)`,
+    ],
+    evidenceLinks,
+  };
+}
+
+function buildEvidenceProfile(
+  status: RecruiterScoreResult["status"],
+  craft: PillarScore,
+  collab: PillarScore,
+  depth: PillarScore,
+  nav: PillarScore,
+): RecruiterScoreResult["evidenceProfile"] {
+  if (status === "INSUFFICIENT_PUBLIC_DATA") {
+    return {
+      title: "Insufficient Public Evidence",
+      summary:
+        "Too little public GitHub activity to evaluate reliably. Most professional engineers keep work in private repositories—absence of public signal is not weakness.",
+    };
+  }
+
+  const traits: string[] = [];
+  if (craft.percent >= 60) traits.push("Strong Production Hygiene");
+  else if (craft.percent >= 35) traits.push("Developing Craft Hygiene");
+
+  if (collab.percent >= 50) traits.push("Verified OSS Collaborator");
+  else if (collab.score > 0) traits.push("Some Public Collaboration");
+  else traits.push("Limited Public OSS Activity");
+
+  if (depth.percent >= 60) traits.push("End-to-End System Builder");
+  else if (depth.percent >= 35) traits.push("Growing Project Depth");
+
+  if (traits.length === 0) {
+    traits.push("Emerging Public Evidence");
+  }
+
+  const summaryParts: string[] = [];
+  if (craft.percent >= 60) summaryParts.push("consistent tests/CI signals");
+  if (collab.percent >= 50) summaryParts.push("third-party validated PRs/reviews");
+  if (depth.percent >= 60) summaryParts.push("sustained multi-layer projects");
+  if (nav.percent >= 65) summaryParts.push("clear recruiter navigation");
+
+  const summary =
+    summaryParts.length > 0
+      ? `Observable strengths include ${summaryParts.join(", ")}. Review linked proof artifacts directly before making hiring decisions.`
+      : "Some public repositories are visible, with opportunities to add automated tests, CI workflows, structured READMEs, or third-party collaboration.";
+
+  return {
+    title: traits.join(" · "),
+    summary,
+  };
+}
+
+function curve(x: number, k: number, max: number): number {
+  const safe = Math.max(0, x);
+  if (safe === 0) return 0;
+  return Math.round(max * (safe / (safe + k)));
+}
+
+function emptyPillar(
+  key: PillarScore["key"],
+  label: string,
+  max: number,
+  question: string,
+  detail: string,
+): PillarScore {
+  return {
+    key,
+    label,
+    score: 0,
+    max,
+    percent: 0,
+    question,
+    signals: [detail],
+    evidenceLinks: [],
+  };
+}
+
+// =============================================================================
+// Legacy v1.0 — 700-Point GitScore (kept for backward compatibility until Step 4)
+// =============================================================================
 
 export function computeGitScore(data: GitHubData): GitScoreResult {
   const { profile, repos, pinned, languages, totalStars, totalForks } = data;
