@@ -38,30 +38,20 @@ export function computeRecruiterScore(data: GitHubData): RecruiterScoreResult {
   const activeWeeks12m = contributionWindow?.activeWeeks12m ?? 0;
   const totalCommits12m = contributionWindow?.totalCommitContributions ?? 0;
 
-  // Integrity checks & anti-gaming flags
+  // Integrity checks (informational context only — no burst/date-skew penalty,
+  // because MSR research shows real coding activity is naturally bursty and
+  // rebase/cherry-pick workflows routinely update committer dates).
   const integrityFlags: IntegrityFlag[] = [];
-  const hasBurstAnomaly = flagshipInspections.some(
-    (r) => r.commitSampleSize >= 6 && r.burst48hRatio > 0.7,
-  );
   const hasSkewAnomaly = flagshipInspections.some(
     (r) => r.commitSampleSize >= 4 && r.authorCommitterSkewDays > 14,
   );
-  const cadenceMultiplier = hasBurstAnomaly || hasSkewAnomaly ? 0.75 : 1.0;
 
-  if (hasBurstAnomaly) {
-    integrityFlags.push({
-      severity: "warning",
-      code: "BURST_ANOMALY",
-      message:
-        "Over 70% of sampled commits in at least one flagship repo occurred inside a 48-hour window (0.75x cadence adjustment applied).",
-    });
-  }
   if (hasSkewAnomaly) {
     integrityFlags.push({
-      severity: "warning",
+      severity: "info",
       code: "DATE_SKEW",
       message:
-        "Notable gap detected between Git author dates and committer dates in sampled commits (0.75x cadence adjustment applied).",
+        "Gap detected between Git author and committer dates in sampled commits (context only — common with git rebase, cherry-pick, or patch imports).",
     });
   }
 
@@ -137,7 +127,6 @@ export function computeRecruiterScore(data: GitHubData): RecruiterScoreResult {
     profileReadme,
     contributionWindow,
     totalForks,
-    cadenceMultiplier,
   );
 
   if (collabPillar.score === 0 || isInsufficient) {
@@ -299,7 +288,17 @@ function computeCollaborationPillar(
   const issuePts = curve(issuesResolved, 6, 80);
 
   const score = clamp(prPts + reviewPts + issuePts, 0, max);
-  const evidenceLinks = [...prLinks.slice(0, 3), ...reviewLinks.slice(0, 2), ...issueLinks.slice(0, 1)].slice(0, 6);
+  const forkLinks: EvidenceLink[] = contributingForks.slice(0, 3).map((f) => ({
+    label: f.name,
+    url: f.html_url,
+    meta: `${f.userCommitsCount} commits (fork)`,
+  }));
+  const evidenceLinks = [
+    ...prLinks.slice(0, 3),
+    ...forkLinks.slice(0, 2),
+    ...reviewLinks.slice(0, 2),
+    ...issueLinks.slice(0, 1),
+  ].slice(0, 6);
 
   const signals =
     score === 0
@@ -407,12 +406,11 @@ function computeNavigationCadencePillar(
   profileReadme: GitHubData["profileReadme"],
   contributionWindow: GitHubData["contributionWindow"],
   totalForks: number,
-  cadenceMultiplier: number,
 ): PillarScore {
   const max = 100;
 
-  // Account README & Recruiter Navigation (45 pts)
-  const profileReadmePts = Math.round((profileReadme?.actionableScore ?? 0) * 25);
+  // Profile Navigation & Clarity (50 pts)
+  const profileReadmePts = Math.round((profileReadme?.actionableScore ?? 0) * 20);
 
   // Prefer actual GraphQL pinned repos, falling back to flagship repos then activeRepos.
   const pinnedNames = contributionWindow?.pinnedRepoNames ?? [];
@@ -432,21 +430,31 @@ function computeNavigationCadencePillar(
   ).length;
   const curatedPts =
     curatedPool.length > 0 ? Math.round((curatedCount / curatedPool.length) * 15) : 0;
+  const bioPts = profile.bio && profile.bio.trim().length > 10 ? 5 : 0;
+  const namePts = profile.name && profile.name.trim().length > 0 ? 5 : 0;
   const portfolioPts = profile.blog && profile.blog.trim().length > 0 ? 5 : 0;
-  const navPts = clamp(profileReadmePts + curatedPts + portfolioPts, 0, 45);
+  const navPts = clamp(profileReadmePts + curatedPts + bioPts + namePts + portfolioPts, 0, 50);
 
-  // Burst-filtered shipping rhythm (40 pts)
+  // Burst-neutral shipping rhythm (35 pts): distinct active weeks naturally
+  // cap sprint bursts to 1 week without penalizing real engineering sprints.
   const activeWeeks12m = contributionWindow?.activeWeeks12m ?? 0;
-  const cadencePts = Math.round(curve(activeWeeks12m, 12, 40) * cadenceMultiplier);
+  const cadencePts = Math.round(curve(activeWeeks12m, 12, 35));
 
-  // Discounted fork/reuse context (15 pts) — 0 pts for followers/location/avatar
-  const reusePts = clamp(
-    Math.round(15 * (Math.log2(Math.max(0, totalForks) + 1) / 5)),
+  // Small capped community context (15 pts): forks reuse (10) + followers (5).
+  // Location, company, avatar, social handle, and email remain 0 pts.
+  const forkReusePts = clamp(
+    Math.round(10 * (Math.log2(Math.max(0, totalForks) + 1) / 5)),
     0,
-    15,
+    10,
   );
+  const followerContextPts = clamp(
+    Math.round(5 * (Math.log2(Math.max(0, profile.followers) + 1) / 10)),
+    0,
+    5,
+  );
+  const contextPts = clamp(forkReusePts + followerContextPts, 0, 15);
 
-  const score = clamp(navPts + cadencePts + reusePts, 0, max);
+  const score = clamp(navPts + cadencePts + contextPts, 0, max);
 
   const evidenceLinks: EvidenceLink[] = [];
   if (profileReadme?.exists && profileReadme.url) {
@@ -471,9 +479,9 @@ function computeNavigationCadencePillar(
     percent: Math.round((score / max) * 100),
     question: "Do they ship steadily, and is the profile easy to navigate in 30 seconds?",
     signals: [
-      `Account README (${profileReadme?.exists ? (profileReadme.badgeOnlyOrHeavy ? "badge-heavy" : "present") : "missing"}) + curated repos + portfolio (${navPts}/45 pts)`,
-      `${activeWeeks12m} active weeks in last 12 months${cadenceMultiplier < 1 ? " (burst/skew adjusted)" : ""} (${cadencePts}/40 pts)`,
-      `${totalForks} external forks reuse context (${reusePts}/15 pts; 0 pts for followers/bio cosmetics)`,
+      `Profile README (${profileReadme?.exists ? (profileReadme.badgeOnlyOrHeavy ? "badge-heavy" : "present") : "missing"}) + curated repos + bio/name/portfolio (${navPts}/50 pts)`,
+      `${activeWeeks12m} active weeks in last 12 months (${cadencePts}/35 pts)`,
+      `Community context: ${totalForks} external forks (${forkReusePts}/10) + ${profile.followers} followers (${followerContextPts}/5)`,
     ],
     evidenceLinks,
   };

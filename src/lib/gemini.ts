@@ -87,93 +87,109 @@ Instructions:
 Return strictly valid JSON matching the schema.`;
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent`;
-
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey,
-    },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: "OBJECT",
-          properties: {
-            evidenceCitations: { type: "ARRAY", items: { type: "STRING" } },
-            recruiterFirstImpression: { type: "STRING" },
-            recruiterImpression: { type: "STRING" },
-            biggestCareerMistake: { type: "STRING" },
-            bestRepository: {
+  const requestBody = JSON.stringify({
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: "OBJECT",
+        properties: {
+          evidenceCitations: { type: "ARRAY", items: { type: "STRING" } },
+          recruiterFirstImpression: { type: "STRING" },
+          recruiterImpression: { type: "STRING" },
+          biggestCareerMistake: { type: "STRING" },
+          bestRepository: {
+            type: "OBJECT",
+            properties: {
+              name: { type: "STRING" },
+              url: { type: "STRING" },
+              reason: { type: "STRING" },
+            },
+            required: ["name", "url", "reason"],
+          },
+          top5Strengths: { type: "ARRAY", items: { type: "STRING" } },
+          top5Weaknesses: { type: "ARRAY", items: { type: "STRING" } },
+          missingSkills: { type: "ARRAY", items: { type: "STRING" } },
+          repoRatings: {
+            type: "ARRAY",
+            items: {
               type: "OBJECT",
               properties: {
                 name: { type: "STRING" },
-                url: { type: "STRING" },
-                reason: { type: "STRING" },
-              },
-              required: ["name", "url", "reason"],
-            },
-            top5Strengths: { type: "ARRAY", items: { type: "STRING" } },
-            top5Weaknesses: { type: "ARRAY", items: { type: "STRING" } },
-            missingSkills: { type: "ARRAY", items: { type: "STRING" } },
-            repoRatings: {
-              type: "ARRAY",
-              items: {
-                type: "OBJECT",
-                properties: {
-                  name: { type: "STRING" },
-                  assessment: {
-                    type: "STRING",
-                    enum: ["Strong", "Solid", "Needs Hygiene", "Starter"],
-                  },
-                  note: { type: "STRING" },
+                assessment: {
+                  type: "STRING",
+                  enum: ["Strong", "Solid", "Needs Hygiene", "Starter"],
                 },
-                required: ["name", "assessment", "note"],
+                note: { type: "STRING" },
               },
-            },
-            suggestions: { type: "ARRAY", items: { type: "STRING" } },
-            rewrittenBio: { type: "STRING" },
-            linkedinHeadline: { type: "STRING" },
-            linkedinAbout: { type: "STRING" },
-            githubReadme: { type: "STRING" },
-            projectRoadmap: {
-              type: "ARRAY",
-              items: {
-                type: "OBJECT",
-                properties: {
-                  title: { type: "STRING" },
-                  description: { type: "STRING" },
-                },
-                required: ["title", "description"],
-              },
+              required: ["name", "assessment", "note"],
             },
           },
-          required: [
-            "evidenceCitations",
-            "recruiterFirstImpression",
-            "recruiterImpression",
-            "biggestCareerMistake",
-            "bestRepository",
-            "top5Strengths",
-            "top5Weaknesses",
-            "missingSkills",
-            "repoRatings",
-            "suggestions",
-            "rewrittenBio",
-            "linkedinHeadline",
-            "linkedinAbout",
-            "githubReadme",
-            "projectRoadmap",
-          ],
+          suggestions: { type: "ARRAY", items: { type: "STRING" } },
+          rewrittenBio: { type: "STRING" },
+          linkedinHeadline: { type: "STRING" },
+          linkedinAbout: { type: "STRING" },
+          githubReadme: { type: "STRING" },
+          projectRoadmap: {
+            type: "ARRAY",
+            items: {
+              type: "OBJECT",
+              properties: {
+                title: { type: "STRING" },
+                description: { type: "STRING" },
+              },
+              required: ["title", "description"],
+            },
+          },
         },
+        required: [
+          "evidenceCitations",
+          "recruiterFirstImpression",
+          "recruiterImpression",
+          "biggestCareerMistake",
+          "bestRepository",
+          "top5Strengths",
+          "top5Weaknesses",
+          "missingSkills",
+          "repoRatings",
+          "suggestions",
+          "rewrittenBio",
+          "linkedinHeadline",
+          "linkedinAbout",
+          "githubReadme",
+          "projectRoadmap",
+        ],
       },
-    }),
+    },
   });
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Gemini API error (${response.status}): ${errText}`);
+  // Retry transient Gemini capacity spikes (503/429/5xx) with backoff.
+  const backoffMs = [0, 1000, 2500];
+  let response: Response | null = null;
+  let lastErrorText = "";
+
+  for (let attempt = 0; attempt < backoffMs.length; attempt++) {
+    if (backoffMs[attempt] > 0) {
+      await new Promise((resolve) => setTimeout(resolve, backoffMs[attempt]));
+    }
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body: requestBody,
+    });
+    if (response.ok) break;
+    lastErrorText = await response.text();
+    const retryable = [429, 500, 502, 503, 504].includes(response.status);
+    if (!retryable || attempt === backoffMs.length - 1) {
+      throw new Error(`Gemini API error (${response.status}): ${lastErrorText}`);
+    }
+  }
+
+  if (!response || !response.ok) {
+    throw new Error(`Gemini API error: ${lastErrorText || "Unavailable"}`);
   }
 
   const json = await response.json();

@@ -60,7 +60,6 @@ export interface FlagshipRepoInspection {
   readmeDepth: ReadmeDepth;
   commitSampleSize: number;
   activeCommitDays: number;
-  burst48hRatio: number; // 0..1
   authorCommitterSkewDays: number;
   aiTraces: string[]; // e.g. ["CLAUDE.md", "Co-Authored-By agent trailer"]
   liveUrlOk: boolean | null;

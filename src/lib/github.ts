@@ -440,7 +440,6 @@ async function inspectFlagshipRepo(
   // Analyze commit timing & AI trailers
   const commits = commitsRes.ok && Array.isArray(commitsRes.data) ? commitsRes.data : [];
   const daySet = new Set<string>();
-  const timestamps: number[] = [];
   let totalSkewDays = 0;
   let skewCount = 0;
   const aiTraces = [...treeSignals.aiTraces];
@@ -450,7 +449,6 @@ async function inspectFlagshipRepo(
     const cDate = c.commit?.committer?.date;
     if (aDate) {
       daySet.add(aDate.slice(0, 10));
-      timestamps.push(new Date(aDate).getTime());
     }
     if (aDate && cDate) {
       totalSkewDays += Math.abs(new Date(cDate).getTime() - new Date(aDate).getTime()) / 86400000;
@@ -462,18 +460,6 @@ async function inspectFlagshipRepo(
         aiTraces.push("Co-Authored-By agent trailer");
       }
     }
-  }
-
-  let burst48hRatio = 0;
-  if (timestamps.length >= 4) {
-    timestamps.sort((a, b) => a - b);
-    let maxInWindow = 0;
-    let left = 0;
-    for (let right = 0; right < timestamps.length; right++) {
-      while (timestamps[right] - timestamps[left] > 48 * 3600 * 1000) left++;
-      maxInWindow = Math.max(maxInWindow, right - left + 1);
-    }
-    burst48hRatio = maxInWindow / timestamps.length;
   }
 
   return {
@@ -506,7 +492,6 @@ async function inspectFlagshipRepo(
       readmeDepth,
       commitSampleSize: commits.length,
       activeCommitDays: daySet.size,
-      burst48hRatio,
       authorCommitterSkewDays: skewCount > 0 ? Math.round((totalSkewDays / skewCount) * 10) / 10 : 0,
       aiTraces,
       liveUrlOk,

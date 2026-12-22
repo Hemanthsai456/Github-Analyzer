@@ -63,7 +63,6 @@ function makeInspection(overrides: Partial<FlagshipRepoInspection> = {}): Flagsh
     },
     commitSampleSize: 25,
     activeCommitDays: 16,
-    burst48hRatio: 0.2,
     authorCommitterSkewDays: 0,
     aiTraces: [],
     liveUrlOk: true,
@@ -211,13 +210,12 @@ describe("computeRecruiterScore (deterministic, zero-LLM)", () => {
     assert.equal(collab.score, 40, `Expected 140*(2/7)=40 pts, got ${collab.score}`);
   });
 
-  it("gives 0 pts for followers, location, avatar, and social cosmetics", () => {
-    const zeroFollowers = computeRecruiterScore(makeBaseData());
-    const highVanity = computeRecruiterScore(
+  it("caps followers context at 5 pts and gives 0 pts for location/company/social/email/stars", () => {
+    const base = computeRecruiterScore(makeBaseData());
+    const withLocationAndStars = computeRecruiterScore(
       makeBaseData({
         profile: {
           ...makeBaseData().profile,
-          followers: 50000,
           location: "San Francisco",
           company: "BigCo",
           twitter_username: "alice",
@@ -226,7 +224,17 @@ describe("computeRecruiterScore (deterministic, zero-LLM)", () => {
         totalStars: 99999,
       }),
     );
-    assert.equal(zeroFollowers.total, highVanity.total);
+    assert.equal(base.total, withLocationAndStars.total);
+
+    const withHugeFollowers = computeRecruiterScore(
+      makeBaseData({
+        profile: { ...makeBaseData().profile, followers: 50000 },
+      }),
+    );
+    assert.ok(
+      withHugeFollowers.total - base.total === 5,
+      `Expected capped +5 follower bonus, got +${withHugeFollowers.total - base.total}`,
+    );
   });
 
   it("caps LICENSE contribution at 10 pts total", () => {
@@ -319,17 +327,20 @@ describe("computeRecruiterScore (deterministic, zero-LLM)", () => {
     assert.ok(c10 > c1, `Expected 10-commit fork (${c10}) > 1-commit fork (${c1})`);
   });
 
-  it("flags BURST_ANOMALY and applies 0.75x cadence multiplier", () => {
+  it("treats DATE_SKEW as info-only with no cadence penalty", () => {
     const normal = computeRecruiterScore(makeBaseData());
-    const burst = computeRecruiterScore(
+    const skewed = computeRecruiterScore(
       makeBaseData({
-        flagshipInspections: [makeInspection({ commitSampleSize: 10, burst48hRatio: 0.9 })],
+        flagshipInspections: [
+          makeInspection({ name: "app-one", full_name: "alice/app-one", authorCommitterSkewDays: 30 }),
+          makeInspection({ name: "app-two", full_name: "alice/app-two" }),
+          makeInspection({ name: "app-three", full_name: "alice/app-three" }),
+        ],
       }),
     );
-    assert.ok(burst.integrityFlags.some((f) => f.code === "BURST_ANOMALY"));
-    const navNormal = normal.pillars.find((p) => p.key === "navigation_cadence")!.score;
-    const navBurst = burst.pillars.find((p) => p.key === "navigation_cadence")!.score;
-    assert.ok(navBurst < navNormal, `Expected burst cadence (${navBurst}) < normal (${navNormal})`);
+    const flag = skewed.integrityFlags.find((f) => f.code === "DATE_SKEW");
+    assert.ok(flag && flag.severity === "info");
+    assert.equal(skewed.total, normal.total);
   });
 
   it("excludes rate-limited uninspected trees from Pillar 1 denominator", () => {

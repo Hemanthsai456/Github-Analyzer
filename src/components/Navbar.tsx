@@ -12,6 +12,7 @@ import {
   saveIncludePrivateAggregate,
 } from "@/lib/client-settings";
 import { SettingsModal } from "@/components/SettingsModal";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { GitBranch, Loader2, Search, Settings } from "lucide-react";
 
 interface NavbarProps {
@@ -99,6 +100,8 @@ export function Navbar({
                 </button>
               </form>
             )}
+
+            <ThemeToggle />
 
             <button
               onClick={() => setSettingsOpen(true)}

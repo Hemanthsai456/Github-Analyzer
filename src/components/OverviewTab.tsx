@@ -36,30 +36,53 @@ export function OverviewTab({ report }: OverviewTabProps) {
           </div>
         </div>
 
-        {/* Deterministic Signals Fallback */}
+        {/* Deterministic Signals Fallback (v2.0 Pillars when available) */}
         <div className="grid gap-4 md:grid-cols-2">
-          {gitScore.categories.map((cat) => (
-            <div
-              key={cat.key}
-              className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5"
-            >
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-zinc-100">{cat.label}</h4>
-                <span className="font-mono text-xs text-emerald-400">
-                  {cat.score}/{cat.max}
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-zinc-400">{cat.detail}</p>
-              <ul className="mt-3 space-y-1.5">
-                {cat.signals.map((sig, i) => (
-                  <li key={i} className="flex items-start gap-2 text-xs text-zinc-300">
-                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-emerald-400" />
-                    <span>{sig}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          {report.recruiterScore
+            ? report.recruiterScore.pillars.map((pillar) => (
+                <div
+                  key={pillar.key}
+                  className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5"
+                >
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-semibold text-zinc-100">{pillar.label}</h4>
+                    <span className="font-mono text-xs text-emerald-400">
+                      {pillar.score}/{pillar.max} ({pillar.percent}%)
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-zinc-400">{pillar.question}</p>
+                  <ul className="mt-3 space-y-1.5">
+                    {pillar.signals.map((sig, i) => (
+                      <li key={i} className="flex items-start gap-2 text-xs text-zinc-300">
+                        <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-emerald-400" />
+                        <span>{sig}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
+            : gitScore.categories.map((cat) => (
+                <div
+                  key={cat.key}
+                  className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5"
+                >
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-semibold text-zinc-100">{cat.label}</h4>
+                    <span className="font-mono text-xs text-emerald-400">
+                      {cat.score}/{cat.max}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-zinc-400">{cat.detail}</p>
+                  <ul className="mt-3 space-y-1.5">
+                    {cat.signals.map((sig, i) => (
+                      <li key={i} className="flex items-start gap-2 text-xs text-zinc-300">
+                        <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-emerald-400" />
+                        <span>{sig}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
         </div>
       </div>
     );
@@ -97,10 +120,18 @@ export function OverviewTab({ report }: OverviewTabProps) {
 
       {/* Recruiter First Impression + Full Assessment */}
       <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-6">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
-          <Sparkles className="h-4 w-4" />
-          Recruiter First Impression
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+            <Sparkles className="h-4 w-4" />
+            Recruiter First Impression
+          </div>
+          <span className="rounded-full border border-zinc-700 bg-zinc-800/70 px-2.5 py-0.5 font-mono text-[10px] font-medium text-zinc-400">
+            AI-modeled summary
+          </span>
         </div>
+        <p className="mt-1 text-[11px] text-zinc-500">
+          AI-generated from public GitHub signals only — not a human recruiter review or hiring verdict.
+        </p>
         {ai.evidenceCitations?.length > 0 && (
           <ul className="mt-3 space-y-1 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3 text-xs text-zinc-300">
             {ai.evidenceCitations.map((cite, i) => (

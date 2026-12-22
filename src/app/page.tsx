@@ -49,9 +49,9 @@ export default function HomePage() {
             <span className="text-emerald-400">undeniable signal</span>.
           </h1>
           <p className="mt-4 text-base leading-relaxed text-zinc-400">
-            Paste any GitHub username or profile URL to compute a 700-point
-            deterministic GitScore, audit repository packaging, get a senior
-            recruiter critique, and inspect per-repository improvements.
+            Paste any GitHub username or profile URL to compute a 1000-point
+            deterministic Recruiter-Signal Index, inspect tests &amp; CI hygiene,
+            and review verifiable collaboration proof.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-8">
@@ -92,13 +92,17 @@ export default function HomePage() {
               </button>
             ))}
           </div>
+          <p className="mt-3 text-[11px] text-zinc-500">
+            Hitting GitHub rate limits or want full GraphQL contribution history? Add a read-only personal token under{" "}
+            <span className="font-medium text-zinc-300">Settings</span> (stored only in your browser session).
+          </p>
 
           <div className="mt-14 grid gap-4 sm:grid-cols-3">
             {[
               {
                 icon: Layers,
-                title: "700-Pt GitScore",
-                desc: "Weighted dimensions computed directly from live GitHub repository & activity signals.",
+                title: "1000-Pt Signal Index",
+                desc: "4 independent pillars grounded in tests, CI/CD, merged PRs, and flagship system depth.",
               },
               {
                 icon: FolderGit2,

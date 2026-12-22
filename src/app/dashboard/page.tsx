@@ -247,6 +247,11 @@ function DashboardContent() {
                           {report.github.analysisMeta.privateAggregate.privateActiveLast90d} active 90d)
                         </span>
                       )}
+                      {typeof report.github.contributionWindow?.graphQLRateRemaining === "number" && (
+                        <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-0.5 font-mono text-zinc-400">
+                          API quota: {report.github.contributionWindow.graphQLRateRemaining.toLocaleString()} left
+                        </span>
+                      )}
                     </div>
                   )}
 
@@ -309,14 +314,20 @@ function DashboardContent() {
               </div>
 
               <div className="lg:col-span-6">
-                <ScoreSummaryCard gitScore={report.gitScore} />
+                <ScoreSummaryCard
+                  gitScore={report.gitScore}
+                  recruiterScore={report.recruiterScore}
+                />
               </div>
             </div>
 
             {/* 3. Active Tab Content */}
             {activeTab === "overview" && (
               <>
-                <ScoreBreakdownSection gitScore={report.gitScore} />
+                <ScoreBreakdownSection
+                  gitScore={report.gitScore}
+                  recruiterScore={report.recruiterScore}
+                />
                 <OverviewTab report={report} />
               </>
             )}

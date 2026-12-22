@@ -1,55 +1,42 @@
-# Scoring System (`GitScore` — 700-Point Rubric)
+# Scoring System (v2.0 — 1000-Point Recruiter-Signal Index)
 
-GitHub Analyzer's current deterministic scorer lives in `src/lib/git-score.ts` (`computeGitScore`). It evaluates **active repositories** (non-fork, non-archived) across **5 categories**, each capped at **140 points** for a maximum total of **700 points**.
+GitHub Analyzer's deterministic scoring engine lives in `src/lib/git-score.ts` (`computeRecruiterScore`). It runs **with zero LLM dependency** and produces **4 independent Signal Pillars** (each normalized `0–100%`) summing to a **0–1000 Recruiter-Signal Index (RSI)**, paired with a **Confidence badge** (`High` / `Medium` / `Low`), **clickable verifiable proof links**, and an **`INSUFFICIENT_PUBLIC_DATA`** neutral state for sparse/private-work profiles.
 
----
-
-## Category Breakdown
-
-### 1. Repository Quality (`0–140`)
-Evaluates packaging and documentation across active repositories:
-- **Descriptions** (`0–30`): `(repos with description > 8 chars / total) * 30`
-- **README presence** (`0–45`): `(repos with README.md / checked repos) * 45`
-- **Topics** (`0–25`): `(repos with >= 2 topics / total) * 25`
-- **Substantial size** (`0–20`): `(repos with size > 100 KB / total) * 20`
-- **Top repo packaging** (`0–20`): `min(20, count * 4)` for top 6 repos that have a README, description, and at least 1 topic
-
-### 2. Activity & Consistency (`0–140`)
-Measures recent repository push spread (`pushed_at`):
-- **Active months in past year** (`0–60`): `min(60, distinctMonths * 5)`
-- **Updated in last 30 days** (`0–40`): `min(40, pushedLast30 * 8)`
-- **Updated in last 90 days** (`0–25`): `min(25, pushedLast90 * 3)`
-- **Updated in last 365 days** (`0–15`): `min(15, pushedLastYear * 1.5)`
-
-### 3. Community Impact (`0–140`)
-Logarithmic scaling of external engagement:
-- **Total stars** (`0–60`): `min(60, log2(totalStars + 1) * 12)`
-- **Total forks** (`0–25`): `min(25, log2(totalForks + 1) * 8)`
-- **Followers** (`0–30`): `min(30, log2(followers + 1) * 7)`
-- **Top repository stars** (`0–15`): `min(15, topStars)`
-- **Starred repositories** (`0–10`): `min(10, repos with > 0 stars)`
-
-### 4. Technical Breadth (`0–140`)
-Measures language and topic diversity:
-- **Unique languages** (`0–50`): `min(50, languages.length * 8)`
-- **Public non-fork repos** (`0–45`): `min(45, activeRepos.length * 2)`
-- **Unique topics** (`0–25`): `min(25, uniqueTopics * 2)`
-- **Modern stack signals** (`0–20`): `min(20, matches * 5)` for `typescript`, `rust`, `go`, `docker`, `kubernetes`, `graphql`, `react`, `next`
-
-### 5. Profile Completeness (`0–140`)
-Checks profile header fields:
-- Display name (`20`), bio > 10 chars (`30`), custom avatar (`10`), location (`10`), blog/website (`25`), company (`10`), Twitter/X handle (`10`), public email (`10`) — clamped to `140`.
+See [REFERENCES.md](REFERENCES.md) for the empirical research and standards backing this design.
 
 ---
 
-## Score Tiers
+## 4 Independent Pillars (`1000 pts` total)
 
-| Score Range | Tier Title | Stars |
-|---|---|---:|
-| `640–700` | Elite Open-Source Star | 5 |
-| `540–639` | Expert Developer | 5 |
-| `430–539` | Advanced Developer | 4 |
-| `320–429` | Skilled Developer | 4 |
-| `220–319` | Rising Developer | 3 |
-| `130–219` | Beginner Developer | 2 |
-| `0–129` | Newbie Coder | 1 |
+### 1. Engineering Craft & Hygiene — `350 pts (35%)`
+Evaluated as **ratios across successfully tree-inspected flagship repositories** (so rate-limited repos do not unfairly depress scores):
+- **Automated Tests (`110 pts`)**: Real test directories/files + test script in `package.json` (`1.0` both, `0.75` files only, `0.3` script only).
+- **Working CI/CD Pipelines (`100 pts`)**: `.github/workflows/*.yml` presence (`70`) + passing recent default-branch runs (`30`).
+- **Code Quality & Security (`70 pts`)**: Linters/formatters (`35`), Dependabot/Renovate/`SECURITY.md` (`20`), **SHA-pinned GitHub Actions** (`10`), `CODEOWNERS`/`CONTRIBUTING.md` (`5`).
+- **Reproducibility & Releases (`60 pts`)**: Committed lockfiles or `Dockerfile`/`docker-compose` (`40`) + GitHub Releases/tags (`20`).
+- **Licensing (`10 pts`)**: Valid OSI `LICENSE` (intentionally capped at `10 pts`).
+
+### 2. Third-Party Validation & Collaboration — `300 pts (30%)`
+Uses smooth diminishing-returns curves $\text{max} \times \frac{x}{x + k}$ (no cliff saturation):
+- **Merged External PRs & Contributing Forks (`140 pts`)**: `curve(mergedExternalPRs + forkBonus, 5, 140)`, where active contributing forks are weighted dynamically by `Math.min(1, userCommitsCount / 5)` (capped at `3`).
+- **Substantive Code Reviews Given (`80 pts`)**: `curve(codeReviewsGiven, 5, 80)`.
+- **Issue Problem-Solving (`80 pts`)**: `curve(issuesResolved, 6, 80)`.
+
+### 3. Flagship System Depth & Ownership — `250 pts (25%)`
+- **End-to-End Multi-Layer Architecture (`90 pts`)**: Ratio across flagship repos (`backend`, `data`, `frontend`, `deploy`) + verified live homepage URL (`HTTP 200–399`).
+- **Documentation Depth (`70 pts`)**: Full `README.md` depth (`Overview`, `Setup`, `Env/Config`, `Usage/API`, `Demo/Visuals`).
+- **Substance-Gated Longevity (`50 pts`)**: `spanScore * activeDayFactor * commitDepthFactor * sizeFactor` so sparse commits spread over 3 months receive low credit.
+- **Primary Stack Depth (`40 pts`)**: `curve(substantialRepos, 3, 40)` for non-fork repos `> 200 KB`.
+
+### 4. Recruiter Navigation & Cadence — `100 pts (10%)`
+- **Profile Navigation & Clarity (`50 pts`)**: `username/username` Profile README (decorative SVG badge walls stripped, `20`), curated pinned/flagship repos (`15`), meaningful `bio` (`5`), display `name` (`5`), portfolio URL (`5`).
+- **Sustained Shipping Rhythm (`35 pts`)**: `curve(activeWeeks12m, 12, 35)` — distinct active weeks naturally neutralize sprint bursts with **no burst penalty**.
+- **Community Context (`15 pts`)**: Discounted `log2` external forks reuse (`10`) + `log2` followers context (`5`). Location, company, avatar, social handle, email, and stars receive **`0 pts`**.
+
+---
+
+## Safeguards & Integrity Context
+- **`INSUFFICIENT_PUBLIC_DATA` Gate**: Returns a neutral `N/A` card instead of a low score when public evidence is too sparse.
+- **Confidence Badge (`High` / `Medium` / `Low`)**: Reflects how many flagship repos were tree-inspected and whether collaboration/GraphQL data succeeded without rate limiting.
+- **Informational Context Flags (No Penalties)**: `AI_AGENT_TRACES`, `DATE_SKEW` (common with `git rebase`/`cherry-pick`), `PROFILE_README_BADGE_WALL`, and `PRIVATE_WORK_INVISIBLE`.
+- **No Verdict Labels**: Avoids `"Newbie"`, `"Intern"`, `"Senior"`, or `"Staff"` labels.

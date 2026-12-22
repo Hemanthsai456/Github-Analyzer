@@ -1,180 +1,326 @@
 "use client";
 
 import { useState } from "react";
-import type { GitScoreResult } from "@/lib/types";
-import { CheckCircle2, ChevronDown, ChevronUp, Star } from "lucide-react";
+import type { GitScoreResult, RecruiterScoreResult } from "@/lib/types";
+import { AlertTriangle, ExternalLink, Info, ShieldCheck, ShieldQuestion } from "lucide-react";
 
 interface ScoreProps {
   gitScore: GitScoreResult;
+  recruiterScore?: RecruiterScoreResult;
 }
 
-export function ScoreSummaryCard({ gitScore }: ScoreProps) {
-  const radius = 58;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (gitScore.percent / 100) * circumference;
+export function ScoreSummaryCard({ gitScore, recruiterScore }: ScoreProps) {
+  if (recruiterScore) {
+    const isInsufficient = recruiterScore.status === "INSUFFICIENT_PUBLIC_DATA";
+    const circumference = 2 * Math.PI * 52;
+    const offset = isInsufficient
+      ? circumference
+      : circumference - (recruiterScore.percent / 100) * circumference;
 
-  return (
-    <div className="flex h-full flex-col justify-center rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
-      <div className="flex flex-col items-center gap-6 sm:flex-row">
-        {/* Radial Gauge */}
-        <div className="relative flex h-40 w-40 shrink-0 items-center justify-center">
-          <svg className="h-40 w-40 -rotate-90" viewBox="0 0 136 136">
+    const confidenceStyle =
+      recruiterScore.confidence === "High"
+        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+        : recruiterScore.confidence === "Medium"
+          ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+          : "border-zinc-700 bg-zinc-800/70 text-zinc-300";
+
+    return (
+      <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 sm:flex-row sm:gap-8">
+        <div className="relative h-36 w-36 shrink-0">
+          <svg className="h-full w-full -rotate-90" viewBox="0 0 120 120">
             <circle
-              cx="68"
-              cy="68"
-              r={radius}
+              cx="60"
+              cy="60"
+              r="52"
               fill="none"
               stroke="currentColor"
               strokeWidth="10"
               className="text-zinc-800"
             />
-            <circle
-              cx="68"
-              cy="68"
-              r={radius}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="10"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={offset}
-              className="text-emerald-400 transition-all duration-700"
-            />
+            {!isInsufficient && (
+              <circle
+                cx="60"
+                cy="60"
+                r="52"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="10"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={offset}
+                className="text-emerald-500 transition-all duration-700"
+              />
+            )}
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="font-mono text-3xl font-bold tracking-tight text-white tabular-nums">
-              {gitScore.total}
-            </span>
-            <span className="font-mono text-xs text-zinc-400">/ {gitScore.max}</span>
+            {isInsufficient ? (
+              <>
+                <ShieldQuestion className="h-7 w-7 text-zinc-400" />
+                <span className="mt-1 font-mono text-[10px] text-zinc-500">N/A</span>
+              </>
+            ) : (
+              <>
+                <span className="font-mono text-3xl font-bold tracking-tight text-white tabular-nums">
+                  {recruiterScore.total}
+                </span>
+                <span className="font-mono text-xs text-zinc-500">/1000</span>
+              </>
+            )}
           </div>
         </div>
 
-        {/* Tier & Summary */}
-        <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
+        <div className="mt-4 text-center sm:mt-0 sm:text-left">
           <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs font-medium text-emerald-300">
-              GITSCORE • {gitScore.percent}%
+            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+              Recruiter-Signal Index{!isInsufficient ? ` · ${recruiterScore.percent}%` : ""}
             </span>
-            <div className="flex items-center gap-0.5">
-              {Array.from({ length: 5 }).map((_, idx) => (
-                <Star
-                  key={idx}
-                  className={`h-3.5 w-3.5 ${
-                    idx < gitScore.tier.stars
-                      ? "fill-amber-400 text-amber-400"
-                      : "text-zinc-700"
-                  }`}
-                />
-              ))}
-            </div>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${confidenceStyle}`}
+            >
+              <ShieldCheck className="h-3 w-3" />
+              {recruiterScore.confidence} Confidence
+            </span>
           </div>
-          <h3 className={`text-2xl font-semibold ${gitScore.tier.accent}`}>
-            {gitScore.tier.title}
+          <h3 className="mt-2 text-lg font-bold leading-snug text-white">
+            {recruiterScore.evidenceProfile.title}
           </h3>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            {gitScore.tier.blurb}
+          <p className="mt-1.5 max-w-md text-xs leading-relaxed text-zinc-400">
+            {recruiterScore.evidenceProfile.summary}
           </p>
         </div>
+      </div>
+    );
+  }
+
+  // Fallback for legacy v1.0 payloads
+  const circumference = 2 * Math.PI * 52;
+  const offset = circumference - (gitScore.percent / 100) * circumference;
+
+  return (
+    <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 sm:flex-row sm:gap-8">
+      <div className="relative h-36 w-36 shrink-0">
+        <svg className="h-full w-full -rotate-90" viewBox="0 0 120 120">
+          <circle
+            cx="60"
+            cy="60"
+            r="52"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="10"
+            className="text-zinc-800"
+          />
+          <circle
+            cx="60"
+            cy="60"
+            r="52"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="10"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+            className="text-emerald-500 transition-all duration-700"
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="font-mono text-3xl font-bold tracking-tight text-white tabular-nums">
+            {gitScore.total}
+          </span>
+          <span className="font-mono text-xs text-zinc-500">/700</span>
+        </div>
+      </div>
+
+      <div className="mt-4 text-center sm:mt-0 sm:text-left">
+        <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+          GITSCORE • {gitScore.percent}%
+        </span>
+        <h3 className={`mt-1 text-2xl font-bold ${gitScore.tier.accent}`}>
+          {gitScore.tier.title}
+        </h3>
+        <p className="mt-1.5 max-w-md text-xs leading-relaxed text-zinc-400">
+          {gitScore.tier.blurb}
+        </p>
       </div>
     </div>
   );
 }
 
-export function ScoreBreakdownSection({ gitScore }: ScoreProps) {
+export function ScoreBreakdownSection({ gitScore, recruiterScore }: ScoreProps) {
   const [selectedKey, setSelectedKey] = useState<string | null>(
-    gitScore.categories[0]?.key ?? null,
+    recruiterScore?.pillars[0]?.key ?? gitScore.categories[0]?.key ?? null,
   );
 
+  if (recruiterScore) {
+    const selectedPillar =
+      recruiterScore.pillars.find((p) => p.key === selectedKey) ??
+      recruiterScore.pillars[0] ??
+      null;
+
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            4 Independent Signal Pillars — click any pillar for proof links
+          </h3>
+          <span className="font-mono text-[11px] text-zinc-500">
+            Deterministic · Evidence-linked
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {recruiterScore.pillars.map((pillar) => {
+            const isSelected = selectedPillar?.key === pillar.key;
+            return (
+              <button
+                key={pillar.key}
+                type="button"
+                onClick={() => setSelectedKey(pillar.key)}
+                className={`rounded-2xl border p-4 text-left transition-all ${
+                  isSelected
+                    ? "border-emerald-500/60 bg-emerald-500/10 ring-1 ring-emerald-500/20"
+                    : "border-zinc-800/80 bg-zinc-900/50 hover:border-zinc-700 hover:bg-zinc-900/80"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="line-clamp-1 text-xs font-semibold text-zinc-200">
+                    {pillar.label}
+                  </span>
+                  <span className="shrink-0 font-mono text-[11px] text-zinc-500">
+                    {pillar.percent}%
+                  </span>
+                </div>
+                <div className="mt-2 flex items-baseline gap-1">
+                  <span className="font-mono text-2xl font-bold text-white tabular-nums">
+                    {pillar.score}
+                  </span>
+                  <span className="font-mono text-xs text-zinc-500">/{pillar.max}</span>
+                </div>
+                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      isSelected ? "bg-emerald-400" : "bg-emerald-500/70"
+                    }`}
+                    style={{ width: `${pillar.percent}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {selectedPillar && (
+          <div className="rounded-2xl border border-emerald-500/25 bg-zinc-900/80 p-5">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h4 className="text-sm font-semibold text-white">{selectedPillar.label}</h4>
+                <p className="mt-0.5 text-xs text-zinc-400">{selectedPillar.question}</p>
+              </div>
+              <span className="font-mono text-sm font-bold text-emerald-400 tabular-nums">
+                {selectedPillar.score}/{selectedPillar.max} pts ({selectedPillar.percent}%)
+              </span>
+            </div>
+
+            <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+              {selectedPillar.signals.map((sig, i) => (
+                <li
+                  key={i}
+                  className="flex items-start gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-300"
+                >
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                  <span>{sig}</span>
+                </li>
+              ))}
+            </ul>
+
+            {selectedPillar.evidenceLinks.length > 0 && (
+              <div className="mt-4 border-t border-zinc-800/80 pt-3">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                  Verifiable Proof Links
+                </span>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {selectedPillar.evidenceLinks.map((link, idx) => (
+                    <a
+                      key={idx}
+                      href={link.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-300 transition-colors hover:border-emerald-500/40 hover:text-emerald-300"
+                    >
+                      <span className="max-w-[200px] truncate">{link.label}</span>
+                      {link.meta && (
+                        <span className="font-mono text-[10px] text-zinc-500">{link.meta}</span>
+                      )}
+                      <ExternalLink className="h-3 w-3 shrink-0 text-zinc-500" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {recruiterScore.integrityFlags.length > 0 && (
+          <div className="space-y-2">
+            {recruiterScore.integrityFlags.map((flag, idx) => (
+              <div
+                key={idx}
+                className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs ${
+                  flag.severity === "warning"
+                    ? "border-amber-500/30 bg-amber-500/10 text-amber-200/90"
+                    : "border-zinc-800 bg-zinc-900/50 text-zinc-300"
+                }`}
+              >
+                {flag.severity === "warning" ? (
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                ) : (
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
+                )}
+                <span>{flag.message}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Fallback for legacy v1.0 payloads
   const selectedCategory =
-    gitScore.categories.find((c) => c.key === selectedKey) ?? null;
+    gitScore.categories.find((c) => c.key === selectedKey) ?? gitScore.categories[0] ?? null;
 
   return (
-    <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
-      <div className="mb-3 flex items-center justify-between">
-        <span className="text-xs font-medium text-zinc-400">
-          Score Breakdown — click any category to inspect full signals
-        </span>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {gitScore.categories.map((cat) => {
           const pct = Math.round((cat.score / cat.max) * 100);
-          const isSelected = selectedKey === cat.key;
           return (
             <button
               key={cat.key}
               type="button"
-              onClick={() => setSelectedKey(isSelected ? null : cat.key)}
-              className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition-all ${
-                isSelected
-                  ? "border-emerald-500/60 bg-emerald-500/10 ring-1 ring-emerald-500/30"
-                  : "border-zinc-800/80 bg-zinc-950/60 hover:border-zinc-700 hover:bg-zinc-900/80"
+              onClick={() => setSelectedKey(cat.key)}
+              className={`rounded-2xl border p-4 text-left transition-all ${
+                selectedCategory?.key === cat.key
+                  ? "border-emerald-500/60 bg-emerald-500/10"
+                  : "border-zinc-800/80 bg-zinc-900/50 hover:border-zinc-700"
               }`}
             >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-xs font-semibold leading-snug text-zinc-200">
-                    {cat.label}
-                  </span>
-                  {isSelected ? (
-                    <ChevronUp className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                  ) : (
-                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-                  )}
-                </div>
-                <div className="mt-2 font-mono text-sm font-bold text-white tabular-nums">
-                  {cat.score}
-                  <span className="text-xs font-normal text-zinc-500">/{cat.max}</span>
-                </div>
+              <span className="line-clamp-1 text-xs font-medium text-zinc-300">
+                {cat.label}
+              </span>
+              <div className="mt-2 font-mono text-2xl font-bold text-white tabular-nums">
+                {cat.score}
+                <span className="ml-1 text-xs font-normal text-zinc-500">/{cat.max}</span>
               </div>
-
-              <div className="mt-3">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
-                  <div
-                    className="h-full rounded-full bg-emerald-400 transition-all duration-500"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-                <p className="mt-2 text-[11px] leading-snug text-zinc-400">
-                  {cat.signals[0]}
-                </p>
+              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                <div
+                  className="h-full rounded-full bg-emerald-500"
+                  style={{ width: `${pct}%` }}
+                />
               </div>
             </button>
           );
         })}
       </div>
-
-      {/* Expanded Category Detail Drawer */}
-      {selectedCategory && (
-        <div className="mt-4 rounded-xl border border-emerald-500/25 bg-zinc-950/80 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h4 className="text-sm font-semibold text-white">
-                {selectedCategory.label}
-              </h4>
-              <p className="mt-0.5 text-xs text-zinc-400">
-                {selectedCategory.detail}
-              </p>
-            </div>
-            <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-xs font-semibold text-emerald-300">
-              {selectedCategory.score} / {selectedCategory.max} pts (
-              {Math.round((selectedCategory.score / selectedCategory.max) * 100)}%)
-            </span>
-          </div>
-
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {selectedCategory.signals.map((sig, i) => (
-              <li
-                key={i}
-                className="flex items-start gap-2 rounded-lg border border-zinc-800/80 bg-zinc-900/60 px-3 py-2 text-xs text-zinc-200"
-              >
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                <span>{sig}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   );
 }

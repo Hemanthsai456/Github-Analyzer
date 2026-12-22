@@ -6,11 +6,11 @@ GitHub Analyzer is a Next.js 15 web application that analyzes any public GitHub 
 
 ## Features
 
-- **700-Point Deterministic `GitScore`**: Evaluates 5 categories (`Repository Quality`, `Activity & Consistency`, `Community Impact`, `Technical Breadth`, `Profile Completeness`), each scored `0–140`.
+- **1000-Point Deterministic Recruiter-Signal Index (v2.0)**: Evaluates 4 independent, evidence-linked pillars (`Engineering Craft & Hygiene`, `Third-Party Validation & Collaboration`, `Flagship System Depth & Ownership`, `Recruiter Navigation & Cadence`) with zero LLM dependency, clickable proof links, a Confidence badge, and an `INSUFFICIENT_PUBLIC_DATA` state for sparse/private-work profiles.
 - **AI Recruiter Critique (`gemini-3.5-flash-lite`)**: Generates a 30-second recruiter first impression, detailed assessment, top 5 strengths/weaknesses, missing skills, and per-repo ratings.
 - **Brand Rewrite Studio**: Rewrites your GitHub bio, LinkedIn headline & About section, and generates a complete GitHub profile `README.md` template.
 - **Repository Audit & Roadmap**: Inspects non-fork repositories, fetches `README.md` excerpts via `raw.githubusercontent.com` (zero GitHub API rate-limit cost), and generates tailored portfolio project ideas.
-- **Bring Your Own Key (Optional)**: Supports `GEMINI_API_KEY` in `.env` or per-request via the in-app Settings modal.
+- **Two-Mode GitHub Token Handling & Privacy Guards**: Mode 1 runs public scans (using optional server `GITHUB_TOKEN` or unauthenticated fallback). Mode 2 lets users supply their own GitHub PAT (`sessionStorage`, `cache: "no-store"`) for 5,000 req/hr + GraphQL Deep Scans while strictly stripping cross-user private repos.
 
 ---
 
@@ -64,7 +64,8 @@ npm run start
 ## Documentation
 
 - [Architecture Overview](docs/ARCHITECTURE.md) — App Router structure, data flow, and component breakdown.
-- [Scoring System (`GitScore`)](docs/SCORING.md) — Exact breakdown of the 700-point deterministic scoring rubric and tiers.
+- [Scoring System (v2.0 Recruiter-Signal Index)](docs/SCORING.md) — Exact breakdown of the 1000-point 4-pillar deterministic rubric.
+- [Implementation Steps](docs/IMPLEMENTATION_STEPS.md) — Completed v2.0 implementation tracker.
 - [Recruiter-POV Scoring Plan (v2.0)](docs/RECRUITER_SCORING_PLAN.md) — Draft plan for the 1000-point Recruiter-Signal Index.
 - [API Reference](docs/API.md) — Request/response contracts for `/api/analyze` and `/api/ideas`.
 - [Research & References](docs/REFERENCES.md) — Empirical papers, standards, and compliance sources behind the scoring design.
@@ -114,4 +115,4 @@ npm run start
 
 ## License
 
-Licensed under the [MIT License](LICENSE).
+All Rights Reserved — Copyright (c) 2026 Hemanth Sai Charagundla. See [LICENSE](LICENSE) for details. No part of this repository may be copied, modified, redistributed, or used without prior written permission.
