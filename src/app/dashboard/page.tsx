@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import type { FullReport } from "@/lib/types";
+import { loadClientSettings, SETTINGS_UPDATED_EVENT } from "@/lib/client-settings";
 import { Navbar } from "@/components/Navbar";
 import { ScoreBreakdownSection, ScoreSummaryCard } from "@/components/ScoreRing";
 import { OverviewTab } from "@/components/OverviewTab";
@@ -37,6 +38,13 @@ function DashboardContent() {
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<FullReport | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>(tabParam);
+  const [settingsVersion, setSettingsVersion] = useState(0);
+
+  useEffect(() => {
+    const onSettingsUpdate = () => setSettingsVersion((v) => v + 1);
+    window.addEventListener(SETTINGS_UPDATED_EVENT, onSettingsUpdate);
+    return () => window.removeEventListener(SETTINGS_UPDATED_EVENT, onSettingsUpdate);
+  }, []);
 
   useEffect(() => {
     if (tabParam && ["overview", "repos", "brand", "roadmap"].includes(tabParam)) {
@@ -56,10 +64,20 @@ function DashboardContent() {
       setLoading(true);
       setError(null);
       try {
+        const settings = loadClientSettings();
         const res = await fetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ input: userParam }),
+          body: JSON.stringify({
+            input: userParam,
+            ...(settings.geminiApiKey ? { apiKey: settings.geminiApiKey } : {}),
+            ...(settings.githubToken
+              ? {
+                  githubToken: settings.githubToken,
+                  includePrivateAggregate: settings.includePrivateAggregate,
+                }
+              : {}),
+          }),
         });
         const data = await res.json();
         if (cancelled) return;
@@ -82,7 +100,7 @@ function DashboardContent() {
     return () => {
       cancelled = true;
     };
-  }, [userParam]);
+  }, [userParam, settingsVersion]);
 
   const switchTab = (tab: TabId) => {
     setActiveTab(tab);
@@ -201,6 +219,35 @@ function DashboardContent() {
                     <p className="mt-3 max-w-lg text-xs leading-relaxed text-zinc-300">
                       {report.github.profile.bio}
                     </p>
+                  )}
+
+                  {report.github.analysisMeta && (
+                    <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-[10px]">
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 font-medium ${
+                          report.github.analysisMeta.mode === "user-token-deep"
+                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                            : "border-zinc-700 bg-zinc-800/70 text-zinc-300"
+                        }`}
+                      >
+                        {report.github.analysisMeta.mode === "user-token-deep"
+                          ? "Mode 2: User-Token Deep Scan"
+                          : report.github.analysisMeta.mode === "public-server-token"
+                            ? "Mode 1: Public Scan (Server Token)"
+                            : "Mode 1: Public Scan (Unauthenticated)"}
+                      </span>
+                      {report.github.analysisMeta.privateReposFilteredCount > 0 && (
+                        <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-sky-300">
+                          {report.github.analysisMeta.privateReposFilteredCount} cross-user private repos excluded
+                        </span>
+                      )}
+                      {report.github.analysisMeta.privateAggregate && (
+                        <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-indigo-300">
+                          Self private: {report.github.analysisMeta.privateAggregate.privateRepoCount} repos (
+                          {report.github.analysisMeta.privateAggregate.privateActiveLast90d} active 90d)
+                        </span>
+                      )}
+                    </div>
                   )}
 
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs text-zinc-400">

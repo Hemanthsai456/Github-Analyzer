@@ -9,6 +9,8 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       input?: string;
       apiKey?: string;
+      githubToken?: string;
+      includePrivateAggregate?: boolean;
     };
 
     const parsed = parseGithubUrl(body.input ?? "");
@@ -16,7 +18,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
 
-    const github = await fetchGitHubData(parsed.username);
+    const github = await fetchGitHubData(parsed.username, {
+      userToken: body.githubToken,
+      includePrivateAggregate: body.includePrivateAggregate === true,
+    });
     const gitScore = computeGitScore(github);
 
     const key = body.apiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || "";
