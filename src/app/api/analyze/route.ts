@@ -31,13 +31,23 @@ export async function POST(request: Request) {
 
     if (!key) {
       aiError =
-        "No Gemini API key configured. Add a valid Google AI Studio / Gemini API key (AQ... or AIza...) in .env or Settings to unlock AI recruiter insights.";
+        "Showing deterministic evidence only. Add a Gemini API key in Settings to unlock the optional AI summary.";
     } else {
       try {
         ai = await runGeminiAnalysis(github, key, recruiterScore);
       } catch (err) {
-        aiError =
-          err instanceof Error ? err.message : "Failed to run Gemini AI analysis.";
+        const raw = err instanceof Error ? err.message : String(err);
+        console.error("[analyze] Gemini analysis failed:", raw);
+        if (/\(503\)|\(429\)|UNAVAILABLE|RESOURCE_EXHAUSTED/i.test(raw)) {
+          aiError =
+            "The AI summary service is temporarily busy. Showing full deterministic evidence instead — please try again shortly.";
+        } else if (/\(401\)|\(403\)|UNAUTHENTICATED|PERMISSION_DENIED/i.test(raw)) {
+          aiError =
+            "The AI summary is currently unavailable due to an API configuration issue. Showing full deterministic evidence instead.";
+        } else {
+          aiError =
+            "The AI summary could not be generated right now. Showing full deterministic evidence instead.";
+        }
       }
     }
 

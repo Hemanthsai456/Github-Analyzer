@@ -1,6 +1,7 @@
 "use client";
 
 import type { FullReport } from "@/lib/types";
+import { pickBestFlagshipRepo } from "@/lib/git-score";
 import {
   AlertTriangle,
   Award,
@@ -16,25 +17,65 @@ interface OverviewTabProps {
 }
 
 export function OverviewTab({ report }: OverviewTabProps) {
-  const { ai, aiError, gitScore } = report;
+  const { ai, gitScore } = report;
 
   if (!ai) {
+    const fallbackFlagship = pickBestFlagshipRepo(
+      report.github.flagshipInspections ?? [],
+    );
     return (
       <div className="space-y-6">
-        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 px-5 py-4">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
             <div className="space-y-1">
-              <h3 className="text-sm font-semibold text-amber-200">
-                AI Recruiter Critique Unavailable
+              <h3 className="text-xs font-semibold text-zinc-200">
+                AI Summary Currently Unavailable
               </h3>
-              <p className="text-sm text-amber-200/80">
-                {aiError ||
-                  "Add a valid Gemini API key (AQ... or AIza...) in .env or Settings to generate AI recruiter insights."}
+              <p className="text-xs leading-relaxed text-zinc-400">
+                We couldn&apos;t generate the optional AI-modeled summary right now, so
+                you&apos;re viewing the full deterministic analysis built directly from public
+                GitHub evidence. All pillar scores, engineering hygiene checks, and verifiable
+                proof links remain unaffected —{" "}
+                <span className="font-medium text-emerald-400">
+                  feel free to try again later or add your own Gemini API key in Settings.
+                </span>
               </p>
             </div>
           </div>
         </div>
+
+        {/* Deterministic Flagship Repository Fallback */}
+        {fallbackFlagship && (
+          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+                <Award className="h-4 w-4" />
+                Flagship Repository
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full border border-zinc-700 bg-zinc-800/70 px-2.5 py-0.5 font-mono text-[10px] font-medium text-zinc-400">
+                  Deterministic fallback
+                </span>
+                <a
+                  href={fallbackFlagship.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-zinc-300 hover:text-emerald-400"
+                >
+                  Open
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+            </div>
+            <h4 className="mt-2 font-mono text-base font-bold text-white">
+              {fallbackFlagship.name}
+            </h4>
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+              {fallbackFlagship.reason}
+            </p>
+          </div>
+        )}
 
         {/* Deterministic Signals Fallback (v2.0 Pillars when available) */}
         <div className="grid gap-4 md:grid-cols-2">
