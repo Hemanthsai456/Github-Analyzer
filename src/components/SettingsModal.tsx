@@ -42,16 +42,15 @@ export function SettingsModal({
         </div>
 
         <div className="mt-5 space-y-5">
-          {/* Mode 2: User-Token Deep Scan */}
+          {/* Personal GitHub Token For Deep Scan(Optional) */}
           <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
             <label className="flex items-center gap-1.5 text-xs font-semibold text-white">
               <ShieldCheck className="h-4 w-4 text-emerald-400" />
-              GitHub Personal Access Token (Optional — Deep Scan Mode)
+              GitHub Personal Access Token (Optional - Deep Scan Mode)
             </label>
             <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-              Mode 1 uses the server&apos;s public scan by default. Adding your own read-only token
-              enables <span className="text-zinc-200">Mode 2 Deep Scan</span> (5,000 req/hr + GraphQL
-              contributions) using your own quota.
+              Add a read-only personal token for higher GitHub rate limits and full GraphQL
+              contribution history using your own quota.
             </p>
             <input
               type="password"

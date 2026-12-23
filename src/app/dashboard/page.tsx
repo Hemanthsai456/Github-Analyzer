@@ -18,6 +18,7 @@ import {
   FolderGit2,
   GitFork,
   Globe,
+  KeyRound,
   Loader2,
   MapPin,
   PenTool,
@@ -193,6 +194,17 @@ function DashboardContent() {
               })}
             </div>
 
+            {/* Noticeable BYO-key hint between section nav and profile card */}
+            <div className="mx-auto flex max-w-5xl items-center justify-center gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-center text-xs text-zinc-200">
+              <KeyRound className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <span>
+                Want deeper scans, higher rate limits, or extra privacy? Add your own{" "}
+                <span className="font-semibold text-emerald-300">GitHub token</span> or{" "}
+                <span className="font-semibold text-emerald-300">Gemini API key</span> in{" "}
+                <span className="font-semibold text-white">Settings</span> - kept strictly in your browser session.
+              </span>
+            </div>
+
             {/* 2. Profile Identity Card + Total Score Beside Each Other */}
             <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-12">
               <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 text-center lg:col-span-6">
@@ -219,40 +231,6 @@ function DashboardContent() {
                     <p className="mt-3 max-w-lg text-xs leading-relaxed text-zinc-300">
                       {report.github.profile.bio}
                     </p>
-                  )}
-
-                  {report.github.analysisMeta && (
-                    <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-[10px]">
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 font-medium ${
-                          report.github.analysisMeta.mode === "user-token-deep"
-                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                            : "border-zinc-700 bg-zinc-800/70 text-zinc-300"
-                        }`}
-                      >
-                        {report.github.analysisMeta.mode === "user-token-deep"
-                          ? "Mode 2: User-Token Deep Scan"
-                          : report.github.analysisMeta.mode === "public-server-token"
-                            ? "Mode 1: Public Scan (Server Token)"
-                            : "Mode 1: Public Scan (Unauthenticated)"}
-                      </span>
-                      {report.github.analysisMeta.privateReposFilteredCount > 0 && (
-                        <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-sky-300">
-                          {report.github.analysisMeta.privateReposFilteredCount} cross-user private repos excluded
-                        </span>
-                      )}
-                      {report.github.analysisMeta.privateAggregate && (
-                        <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-indigo-300">
-                          Self private: {report.github.analysisMeta.privateAggregate.privateRepoCount} repos (
-                          {report.github.analysisMeta.privateAggregate.privateActiveLast90d} active 90d)
-                        </span>
-                      )}
-                      {typeof report.github.contributionWindow?.graphQLRateRemaining === "number" && (
-                        <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-0.5 font-mono text-zinc-400">
-                          API quota: {report.github.contributionWindow.graphQLRateRemaining.toLocaleString()} left
-                        </span>
-                      )}
-                    </div>
                   )}
 
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs text-zinc-400">

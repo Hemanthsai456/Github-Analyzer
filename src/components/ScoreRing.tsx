@@ -160,7 +160,7 @@ export function ScoreBreakdownSection({ gitScore, recruiterScore }: ScoreProps) 
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            4 Independent Signal Pillars — click any pillar for proof links
+            4 Independent Signal Pillars - click any pillar for proof links
           </h3>
           <span className="font-mono text-[11px] text-zinc-500">
             Deterministic · Evidence-linked

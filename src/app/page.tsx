@@ -92,9 +92,11 @@ export default function HomePage() {
               </button>
             ))}
           </div>
-          <p className="mt-3 text-[11px] text-zinc-500">
-            Hitting GitHub rate limits or want full GraphQL contribution history? Add a read-only personal token under{" "}
-            <span className="font-medium text-zinc-300">Settings</span> (stored only in your browser session).
+          <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">
+            Want deeper scans or extra privacy? Add your own{" "}
+            <span className="font-medium text-emerald-400">GitHub token</span> or{" "}
+            <span className="font-medium text-emerald-400">Gemini API key</span> in{" "}
+            <span className="font-medium text-zinc-300">Settings</span> - stored only in your browser, never on our server.
           </p>
 
           <div className="mt-14 grid gap-4 sm:grid-cols-3">

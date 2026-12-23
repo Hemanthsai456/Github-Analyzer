@@ -36,7 +36,7 @@ export function OverviewTab({ report }: OverviewTabProps) {
                 We couldn&apos;t generate the optional AI-modeled summary right now, so
                 you&apos;re viewing the full deterministic analysis built directly from public
                 GitHub evidence. All pillar scores, engineering hygiene checks, and verifiable
-                proof links remain unaffected —{" "}
+                proof links remain unaffected -{" "}
                 <span className="font-medium text-emerald-400">
                   feel free to try again later or add your own Gemini API key in Settings.
                 </span>
@@ -171,7 +171,7 @@ export function OverviewTab({ report }: OverviewTabProps) {
           </span>
         </div>
         <p className="mt-1 text-[11px] text-zinc-500">
-          AI-generated from public GitHub signals only — not a human recruiter review or hiring verdict.
+          AI-generated from public GitHub signals only - not a human recruiter review or hiring verdict.
         </p>
         {ai.evidenceCitations?.length > 0 && (
           <ul className="mt-3 space-y-1 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3 text-xs text-zinc-300">

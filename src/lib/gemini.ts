@@ -35,7 +35,7 @@ export async function runGeminiAnalysis(
 - Status: ${recruiterScore.status} | Confidence: ${recruiterScore.confidence} | Total: ${recruiterScore.total}/1000
 - Evidence Profile: ${recruiterScore.evidenceProfile.title}
 ${recruiterScore.pillars
-  .map((p) => `- ${p.label}: ${p.score}/${p.max} (${p.percent}%) — ${p.signals.join("; ")}`)
+  .map((p) => `- ${p.label}: ${p.score}/${p.max} (${p.percent}%) - ${p.signals.join("; ")}`)
   .join("\n")}
 - Integrity Flags: ${recruiterScore.integrityFlags.map((f) => f.message).join(" | ") || "None"}`
     : "Deterministic score unavailable.";

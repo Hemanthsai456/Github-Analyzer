@@ -14,7 +14,7 @@ import type {
 const MAX_PER_CATEGORY = 140;
 
 // =============================================================================
-// v2.0 — Deterministic 1000-Point Recruiter-Signal Index (RSI)
+// v2.0 - Deterministic 1000-Point Recruiter-Signal Index (RSI)
 // =============================================================================
 
 export function computeRecruiterScore(data: GitHubData): RecruiterScoreResult {
@@ -38,7 +38,7 @@ export function computeRecruiterScore(data: GitHubData): RecruiterScoreResult {
   const activeWeeks12m = contributionWindow?.activeWeeks12m ?? 0;
   const totalCommits12m = contributionWindow?.totalCommitContributions ?? 0;
 
-  // Integrity checks (informational context only — no burst/date-skew penalty,
+  // Integrity checks (informational context only - no burst/date-skew penalty,
   // because MSR research shows real coding activity is naturally bursty and
   // rebase/cherry-pick workflows routinely update committer dates).
   const integrityFlags: IntegrityFlag[] = [];
@@ -51,7 +51,7 @@ export function computeRecruiterScore(data: GitHubData): RecruiterScoreResult {
       severity: "info",
       code: "DATE_SKEW",
       message:
-        "Gap detected between Git author and committer dates in sampled commits (context only — common with git rebase, cherry-pick, or patch imports).",
+        "Gap detected between Git author and committer dates in sampled commits (context only - common with git rebase, cherry-pick, or patch imports).",
     });
   }
 
@@ -63,7 +63,7 @@ export function computeRecruiterScore(data: GitHubData): RecruiterScoreResult {
     integrityFlags.push({
       severity: "info",
       code: "AI_AGENT_TRACES",
-      message: `AI-assisted workflow signals detected (${Array.from(aiTraceSet).join(", ")}). Context only — not penalized; quality is evaluated via tests, CI, and third-party reviews.`,
+      message: `AI-assisted workflow signals detected (${Array.from(aiTraceSet).join(", ")}). Context only - not penalized; quality is evaluated via tests, CI, and third-party reviews.`,
     });
   }
 
@@ -498,7 +498,7 @@ function buildEvidenceProfile(
     return {
       title: "Insufficient Public Evidence",
       summary:
-        "Too little public GitHub activity to evaluate reliably. Most professional engineers keep work in private repositories—absence of public signal is not weakness.",
+        "Too little public GitHub activity to evaluate reliably. Most professional engineers keep work in private repositories-absence of public signal is not weakness.",
     };
   }
 
@@ -560,7 +560,7 @@ function emptyPillar(
 }
 
 // =============================================================================
-// v2.0 — Deterministic Flagship Repository Fallback Pick (when LLM fails/absent)
+// v2.0 - Deterministic Flagship Repository Fallback Pick (when LLM fails/absent)
 // =============================================================================
 
 export interface DeterministicFlagshipPick {
@@ -629,7 +629,7 @@ export function pickBestFlagshipRepo(
 }
 
 // =============================================================================
-// Legacy v1.0 — 700-Point GitScore (kept for backward compatibility until Step 4)
+// Legacy v1.0 - 700-Point GitScore (kept for backward compatibility until Step 4)
 // =============================================================================
 
 export function computeGitScore(data: GitHubData): GitScoreResult {
@@ -757,7 +757,7 @@ function communityImpact(
     label: "Community Impact",
     score: clamp(score, 0, MAX_PER_CATEGORY),
     max: MAX_PER_CATEGORY,
-    detail: "Stars, forks, and followers — external signal from other developers.",
+    detail: "Stars, forks, and followers - external signal from other developers.",
     signals: [
       `${totalStars} total stars`,
       `${totalForks} total forks`,
@@ -826,13 +826,13 @@ function profileCompleteness(profile: GitHubData["profile"]): CategoryScore {
 }
 
 function tierFor(total: number) {
-  if (total >= 640) return { title: "Elite Open-Source Star", stars: 5, blurb: "Top-tier developer profile — reads like a public technical leader.", accent: "text-amber-400" };
+  if (total >= 640) return { title: "Elite Open-Source Star", stars: 5, blurb: "Top-tier developer profile - reads like a public technical leader.", accent: "text-amber-400" };
   if (total >= 540) return { title: "Expert Developer", stars: 5, blurb: "Highly polished profile with real community traction.", accent: "text-emerald-400" };
-  if (total >= 430) return { title: "Advanced Developer", stars: 4, blurb: "Strong body of work — recruiters will happily reach out.", accent: "text-sky-400" };
-  if (total >= 320) return { title: "Skilled Developer", stars: 4, blurb: "Solid range and momentum — a few polish items away from great.", accent: "text-indigo-400" };
-  if (total >= 220) return { title: "Rising Developer", stars: 3, blurb: "Real progress showing — keep shipping and packaging your work.", accent: "text-teal-400" };
-  if (total >= 130) return { title: "Beginner Developer", stars: 2, blurb: "Foundations are in place — invest in READMEs and consistency.", accent: "text-zinc-300" };
-  return { title: "Newbie Coder", stars: 1, blurb: "Early profile — focus on shipping and documenting one flagship project.", accent: "text-zinc-400" };
+  if (total >= 430) return { title: "Advanced Developer", stars: 4, blurb: "Strong body of work - recruiters will happily reach out.", accent: "text-sky-400" };
+  if (total >= 320) return { title: "Skilled Developer", stars: 4, blurb: "Solid range and momentum - a few polish items away from great.", accent: "text-indigo-400" };
+  if (total >= 220) return { title: "Rising Developer", stars: 3, blurb: "Real progress showing - keep shipping and packaging your work.", accent: "text-teal-400" };
+  if (total >= 130) return { title: "Beginner Developer", stars: 2, blurb: "Foundations are in place - invest in READMEs and consistency.", accent: "text-zinc-300" };
+  return { title: "Newbie Coder", stars: 1, blurb: "Early profile - focus on shipping and documenting one flagship project.", accent: "text-zinc-400" };
 }
 
 function zero(key: string, label: string, detail: string): CategoryScore {

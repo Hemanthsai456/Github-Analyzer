@@ -70,9 +70,6 @@ export function Navbar({
               <span className="text-sm font-bold tracking-tight text-white">
                 GitHub Analyzer
               </span>
-              <span className="ml-2 hidden rounded-md border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 sm:inline-block">
-                v2
-              </span>
             </div>
           </Link>
 

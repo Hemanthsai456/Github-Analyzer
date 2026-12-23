@@ -14,7 +14,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "GitHub Analyzer — GitHub Profile Intelligence",
+  title: "GitHub Analyzer - GitHub Profile Intelligence",
   description:
     "Analyze any GitHub profile with a 1000-point deterministic Recruiter-Signal Index, evidence-linked craft & collaboration audit, and optional AI recruiter brief.",
 };

@@ -77,7 +77,7 @@ export function parseGithubUrl(input: string): ParseResult {
   if (!GH_USERNAME_RE.test(candidate)) {
     return {
       ok: false,
-      error: "Invalid username — use letters, numbers, and single hyphens.",
+      error: "Invalid username - use letters, numbers, and single hyphens.",
     };
   }
   if (RESERVED_PATHS.has(candidate.toLowerCase())) {

@@ -40,7 +40,7 @@ export async function POST(request: Request) {
         console.error("[analyze] Gemini analysis failed:", raw);
         if (/\(503\)|\(429\)|UNAVAILABLE|RESOURCE_EXHAUSTED/i.test(raw)) {
           aiError =
-            "The AI summary service is temporarily busy. Showing full deterministic evidence instead — please try again shortly.";
+            "The AI summary service is temporarily busy. Showing full deterministic evidence instead - please try again shortly.";
         } else if (/\(401\)|\(403\)|UNAUTHENTICATED|PERMISSION_DENIED/i.test(raw)) {
           aiError =
             "The AI summary is currently unavailable due to an API configuration issue. Showing full deterministic evidence instead.";
