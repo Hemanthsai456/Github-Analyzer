@@ -560,6 +560,75 @@ function emptyPillar(
 }
 
 // =============================================================================
+// v2.0 — Deterministic Flagship Repository Fallback Pick (when LLM fails/absent)
+// =============================================================================
+
+export interface DeterministicFlagshipPick {
+  name: string;
+  url: string;
+  reason: string;
+}
+
+export function pickBestFlagshipRepo(
+  flagships: FlagshipRepoInspection[],
+): DeterministicFlagshipPick | null {
+  if (flagships.length === 0) return null;
+
+  let best = flagships[0];
+  let bestScore = -1;
+
+  for (const r of flagships) {
+    const score =
+      (r.hasTests ? 25 : 0) +
+      (r.hasTestScript ? 10 : 0) +
+      (r.hasCI ? 15 : 0) +
+      (r.ciPassing === true ? 10 : 0) +
+      (r.hasLinterOrFormatter ? 8 : 0) +
+      (r.hasSecurityOrDependabot ? 6 : 0) +
+      (r.hasShaPinnedActions ? 4 : 0) +
+      (r.hasOsiLicense ? 2 : 0) +
+      (r.hasLockfile || r.hasDocker ? 8 : 0) +
+      (r.hasReleases ? 4 : 0) +
+      Math.min(15, r.architectureLayers.length * 5) +
+      (r.liveUrlOk === true ? 8 : 0) +
+      Math.round(r.readmeDepth.scoreRatio * 12) +
+      Math.round(
+        Math.min(1, r.lifespanDays / 90) *
+          Math.min(1, r.activeCommitDays / 12) *
+          10,
+      );
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = r;
+    }
+  }
+
+  const highlights: string[] = [];
+  if (best.hasTests) highlights.push("automated tests");
+  if (best.ciPassing === true) highlights.push("passing CI");
+  else if (best.hasCI) highlights.push("CI workflow");
+  if (best.architectureLayers.length >= 2) {
+    highlights.push(`${best.architectureLayers.length} architecture layers`);
+  }
+  if (best.readmeDepth.scoreRatio >= 0.6) highlights.push("structured README");
+  if (best.liveUrlOk === true) highlights.push("live deployment");
+  if (best.hasLockfile || best.hasDocker) highlights.push("reproducible build setup");
+  if (best.hasShaPinnedActions) highlights.push("SHA-pinned Actions");
+
+  const reason =
+    highlights.length > 0
+      ? `Selected deterministically from inspected engineering signals: ${highlights.join(", ")} (${best.activeCommitDays} active commit days over ${best.lifespanDays} days).`
+      : `Selected deterministically as the highest-substance repository inspected (${best.size} KB, ${best.lifespanDays}-day span).`;
+
+  return {
+    name: best.name,
+    url: best.html_url,
+    reason,
+  };
+}
+
+// =============================================================================
 // Legacy v1.0 — 700-Point GitScore (kept for backward compatibility until Step 4)
 // =============================================================================
 

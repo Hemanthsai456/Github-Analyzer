@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { computeRecruiterScore } from "../src/lib/git-score.ts";
+import { computeRecruiterScore, pickBestFlagshipRepo } from "../src/lib/git-score.ts";
 import type { FlagshipRepoInspection, GitHubData, GitHubRepo } from "../src/lib/types.ts";
 
 function makeRepo(overrides: Partial<GitHubRepo> = {}): GitHubRepo {
@@ -371,5 +371,27 @@ describe("computeRecruiterScore (deterministic, zero-LLM)", () => {
     // Tests (110), CI config (70), Quality (70), Lockfile/Docker (40), Releases (20), License (10)
     // Only ciPassing (30) uses total n=2 -> 15 instead of 30 => 335/350
     assert.equal(craft.score, 335, `Expected fair denominator score 335, got ${craft.score}`);
+  });
+
+  it("picks the strongest flagship repo deterministically when LLM is unavailable", () => {
+    const pick = pickBestFlagshipRepo([
+      makeInspection({
+        name: "starter",
+        hasTests: false,
+        hasTestScript: false,
+        hasCI: false,
+        ciPassing: null,
+        architectureLayers: ["frontend"],
+        liveUrlOk: null,
+      }),
+      makeInspection({
+        name: "production-app",
+        html_url: "https://github.com/alice/production-app",
+      }),
+    ]);
+    assert.ok(pick);
+    assert.equal(pick.name, "production-app");
+    assert.match(pick.reason, /automated tests/i);
+    assert.equal(pickBestFlagshipRepo([]), null);
   });
 });
