@@ -158,7 +158,7 @@ function DashboardContent() {
         ) : report ? (
           <div className="space-y-6">
             {/* 1. Navigation Tabs at the Top */}
-            <div className="flex flex-wrap items-center justify-center gap-2 border-b border-zinc-800/80 pb-4">
+            <div className="-mx-4 flex items-center gap-2 overflow-x-auto border-b border-zinc-800/80 px-4 pb-4 sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
               {[
                 { id: "overview" as const, label: "Overview & Critique", icon: Sparkles },
                 { id: "repos" as const, label: "Repositories", icon: FolderGit2 },

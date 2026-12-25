@@ -23,6 +23,7 @@ body {
 
 /* Light theme surface & typography adaptation for existing zinc utilities */
 html:not(.dark) .bg-zinc-950,
+html:not(.dark) .bg-zinc-950\/90,
 html:not(.dark) .bg-zinc-950\/80,
 html:not(.dark) .bg-zinc-950\/60 {
   background-color: #f8fafc;
@@ -44,6 +45,7 @@ html:not(.dark) .bg-zinc-800\/70 {
 }
 
 html:not(.dark) .border-zinc-800,
+html:not(.dark) .border-zinc-800\/90,
 html:not(.dark) .border-zinc-800\/80,
 html:not(.dark) .border-zinc-800\/70,
 html:not(.dark) .border-zinc-700,
