@@ -4,8 +4,9 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import type { FullReport } from "@/lib/types";
+import { parseGithubUrl } from "@/lib/github";
 import { loadClientSettings, SETTINGS_UPDATED_EVENT } from "@/lib/client-settings";
-import { Navbar } from "@/components/Navbar";
+import { Navbar, type NavTabId } from "@/components/Navbar";
 import { ScoreBreakdownSection, ScoreSummaryCard } from "@/components/ScoreRing";
 import { OverviewTab } from "@/components/OverviewTab";
 import { RepositoriesTab } from "@/components/RepositoriesTab";
@@ -14,20 +15,17 @@ import { RoadmapTab } from "@/components/RoadmapTab";
 import {
   ArrowLeft,
   Building2,
-  Compass,
-  FolderGit2,
   GitFork,
   Globe,
   KeyRound,
   Loader2,
   MapPin,
-  PenTool,
-  Sparkles,
+  Search,
   Star,
   Users,
 } from "lucide-react";
 
-type TabId = "overview" | "repos" | "brand" | "roadmap";
+type TabId = NavTabId;
 
 function DashboardContent() {
   const searchParams = useSearchParams();
@@ -40,6 +38,23 @@ function DashboardContent() {
   const [report, setReport] = useState<FullReport | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>(tabParam);
   const [settingsVersion, setSettingsVersion] = useState(0);
+  const [searchQuery, setSearchQuery] = useState(userParam);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSearchQuery(userParam);
+  }, [userParam]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseGithubUrl(searchQuery);
+    if (!parsed.ok) {
+      setSearchError(parsed.error);
+      return;
+    }
+    setSearchError(null);
+    router.push(`/dashboard?user=${encodeURIComponent(parsed.username)}`);
+  };
 
   useEffect(() => {
     const onSettingsUpdate = () => setSettingsVersion((v) => v + 1);
@@ -115,9 +130,56 @@ function DashboardContent() {
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <Navbar showSearch initialQuery={userParam} />
+      <Navbar
+        initialQuery={userParam}
+        activeTab={activeTab}
+        onSelectTab={switchTab}
+      />
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        {/* Top Full-Width Account Search Bar + Run */}
+        <div className="mx-auto mb-4 max-w-5xl">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
+          >
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+              <input
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  if (searchError) setSearchError(null);
+                }}
+                placeholder="Account name or github.com/username"
+                className="w-full rounded-full border border-zinc-800 bg-zinc-900/90 py-3 pl-11 pr-4 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex shrink-0 items-center justify-center rounded-full bg-emerald-500 px-8 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-60"
+            >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Run"}
+            </button>
+          </form>
+          {searchError && (
+            <p className="mt-2 pl-4 text-xs font-medium text-rose-400">
+              {searchError}
+            </p>
+          )}
+        </div>
+
+        {/* Noticeable BYO-key hint directly under search bar */}
+        <div className="mx-auto mb-6 flex max-w-5xl items-center justify-center gap-2.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-center text-xs text-zinc-200">
+          <KeyRound className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+          <span>
+            Want deeper scans, higher rate limits, or extra privacy? Add your own{" "}
+            <span className="font-semibold text-emerald-300">GitHub token</span> or{" "}
+            <span className="font-semibold text-emerald-300">Gemini API key</span> in{" "}
+            <span className="font-semibold text-white">Settings</span> - kept strictly in your browser session.
+          </span>
+        </div>
         {!userParam ? (
           <div className="mx-auto max-w-lg rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-8 text-center">
             <h2 className="text-lg font-semibold text-white">No GitHub user selected</h2>
@@ -157,54 +219,6 @@ function DashboardContent() {
           </div>
         ) : report ? (
           <div className="space-y-6">
-            {/* 1. Navigation Tabs at the Top */}
-            <div className="-mx-4 flex items-center gap-2 overflow-x-auto border-b border-zinc-800/80 px-4 pb-4 sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
-              {[
-                { id: "overview" as const, label: "Overview & Critique", icon: Sparkles },
-                { id: "repos" as const, label: "Repositories", icon: FolderGit2 },
-                { id: "brand" as const, label: "Brand Studio", icon: PenTool, dev: true },
-                { id: "roadmap" as const, label: "Roadmap & Ideas", icon: Compass, dev: true },
-              ].map((tab) => {
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => switchTab(tab.id)}
-                    className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
-                      active
-                        ? "bg-emerald-500 text-zinc-950"
-                        : "border border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:border-zinc-700 hover:text-white"
-                    }`}
-                  >
-                    <tab.icon className="h-3.5 w-3.5" />
-                    {tab.label}
-                    {tab.dev && (
-                      <span
-                        className={`rounded px-1.5 py-0.5 font-mono text-[9px] uppercase ${
-                          active
-                            ? "bg-zinc-950/20 text-zinc-950"
-                            : "bg-amber-500/15 text-amber-300"
-                        }`}
-                      >
-                        Dev
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Noticeable BYO-key hint between section nav and profile card */}
-            <div className="mx-auto flex max-w-5xl items-center justify-center gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-center text-xs text-zinc-200">
-              <KeyRound className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-              <span>
-                Want deeper scans, higher rate limits, or extra privacy? Add your own{" "}
-                <span className="font-semibold text-emerald-300">GitHub token</span> or{" "}
-                <span className="font-semibold text-emerald-300">Gemini API key</span> in{" "}
-                <span className="font-semibold text-white">Settings</span> - kept strictly in your browser session.
-              </span>
-            </div>
-
             {/* 2. Profile Identity Card + Total Score Beside Each Other */}
             <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-12">
               <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 text-center lg:col-span-6">

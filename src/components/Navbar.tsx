@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseGithubUrl } from "@/lib/github";
@@ -13,21 +13,45 @@ import {
 } from "@/lib/client-settings";
 import { SettingsModal } from "@/components/SettingsModal";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { GitBranch, Loader2, Search, Settings } from "lucide-react";
+import {
+  Compass,
+  FolderGit2,
+  GitBranch,
+  Loader2,
+  PenTool,
+  Search,
+  Settings,
+  Sparkles,
+} from "lucide-react";
+
+export type NavTabId = "overview" | "repos" | "brand" | "roadmap";
 
 interface NavbarProps {
   showSearch?: boolean;
   initialQuery?: string;
+  activeTab?: NavTabId;
+  onSelectTab?: (tab: NavTabId) => void;
 }
 
-const NAV_HEIGHT = 64;
+const NAV_TABS: Array<{
+  id: NavTabId;
+  label: string;
+  icon: typeof Sparkles;
+  dev?: boolean;
+}> = [
+  { id: "overview", label: "Overview", icon: Sparkles },
+  { id: "repos", label: "Repositories", icon: FolderGit2 },
+  { id: "brand", label: "Brand Studio", icon: PenTool, dev: true },
+  { id: "roadmap", label: "Roadmap", icon: Compass, dev: true },
+];
 
 export function Navbar({
   showSearch = false,
   initialQuery = "",
+  activeTab,
+  onSelectTab,
 }: NavbarProps) {
   const router = useRouter();
-  const headerRef = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState(initialQuery);
   const [navigating, setNavigating] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -37,6 +61,8 @@ export function Navbar({
   const [includePrivate, setIncludePrivate] = useState(false);
   const [savedTokenActive, setSavedTokenActive] = useState(false);
 
+  const hasTabs = typeof activeTab === "string" && typeof onSelectTab === "function";
+
   useEffect(() => {
     const s = loadClientSettings();
     setApiKey(s.geminiApiKey);
@@ -45,54 +71,13 @@ export function Navbar({
     setSavedTokenActive(s.githubToken.trim().length > 0);
   }, []);
 
-  // Continuous scroll-linked hide/reveal: tracks scroll delta 1:1 via GPU transform.
+  // Keep navbar fixed and visible; only deepen border/shadow after scrolling.
   useEffect(() => {
-    let lastY = window.scrollY;
-    let offset = 0;
-    let rafId = 0;
-
-    const applyOffset = () => {
-      rafId = 0;
-      const header = headerRef.current;
-      if (!header) return;
-
-      const currentY = Math.max(0, window.scrollY);
-      const height = header.offsetHeight || NAV_HEIGHT;
-      const delta = currentY - lastY;
-      lastY = currentY;
-
-      if (currentY <= 0) {
-        offset = 0;
-      } else {
-        offset = Math.max(0, Math.min(height, offset + delta));
-      }
-
-      header.style.transform = `translate3d(0, -${offset}px, 0)`;
-      setScrolled((prev) => {
-        const next = currentY > 8;
-        return prev === next ? prev : next;
-      });
-    };
-
-    const onScroll = () => {
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(applyOffset);
-      }
-    };
-
-    // Keep header fully visible if Settings modal is open.
-    if (settingsOpen && headerRef.current) {
-      offset = 0;
-      headerRef.current.style.transform = "translate3d(0, 0, 0)";
-      return;
-    }
-
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [settingsOpen]);
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const commitSettings = () => {
     saveGeminiApiKey(apiKey);
@@ -111,17 +96,50 @@ export function Navbar({
     setTimeout(() => setNavigating(false), 600);
   };
 
+  const renderTabs = (compact = false) =>
+    NAV_TABS.map((tab) => {
+      const active = activeTab === tab.id;
+      return (
+        <button
+          key={tab.id}
+          type="button"
+          onClick={() => onSelectTab?.(tab.id)}
+          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl font-semibold transition-colors ${
+            compact ? "px-3 py-1.5 text-[11px]" : "px-3 py-1.5 text-xs"
+          } ${
+            active
+              ? "bg-emerald-500 text-zinc-950"
+              : "border border-zinc-800/80 bg-zinc-900/70 text-zinc-300 hover:border-zinc-700 hover:text-white"
+          }`}
+        >
+          <tab.icon className="h-3.5 w-3.5" />
+          <span>{tab.label}</span>
+          {tab.dev && (
+            <span
+              className={`rounded px-1 py-0.5 font-mono text-[9px] uppercase ${
+                active
+                  ? "bg-zinc-950/20 text-zinc-950"
+                  : "bg-amber-500/15 text-amber-300"
+              }`}
+            >
+              dev
+            </span>
+          )}
+        </button>
+      );
+    });
+
   return (
     <>
       <header
-        ref={headerRef}
-        className={`fixed left-0 right-0 top-0 z-40 border-b backdrop-blur-md will-change-transform ${
+        className={`fixed left-0 right-0 top-0 z-40 border-b backdrop-blur-md transition-colors ${
           scrolled
             ? "border-zinc-800/90 bg-zinc-950/90 shadow-sm shadow-black/10"
             : "border-zinc-800/70 bg-zinc-950/80"
         }`}
       >
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          {/* Left: Brand */}
           <Link href="/" className="flex shrink-0 items-center gap-2.5 text-left">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
               <GitBranch className="h-4 w-4" />
@@ -131,8 +149,19 @@ export function Navbar({
             </span>
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            {showSearch && (
+          {/* Center: Section Tabs (Desktop) */}
+          {hasTabs && (
+            <nav
+              aria-label="Dashboard sections"
+              className="hidden items-center gap-1.5 lg:flex"
+            >
+              {renderTabs()}
+            </nav>
+          )}
+
+          {/* Right: Optional fallback inline search + Theme + Settings */}
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            {showSearch && !hasTabs && (
               <form
                 onSubmit={handleSearch}
                 className="hidden items-center gap-2 md:flex"
@@ -174,10 +203,20 @@ export function Navbar({
             </button>
           </div>
         </div>
+
+        {/* Mobile/Tablet Section Tabs inside fixed header */}
+        {hasTabs && (
+          <nav
+            aria-label="Dashboard sections mobile"
+            className="flex items-center gap-1.5 overflow-x-auto border-t border-zinc-800/70 px-4 py-2 lg:hidden"
+          >
+            {renderTabs(true)}
+          </nav>
+        )}
       </header>
 
       {/* Layout spacer matching fixed header height */}
-      <div className="h-16" aria-hidden="true" />
+      <div className={hasTabs ? "h-[112px] lg:h-16" : "h-16"} aria-hidden="true" />
 
       <SettingsModal
         open={settingsOpen}
