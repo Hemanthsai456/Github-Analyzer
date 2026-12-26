@@ -131,34 +131,6 @@ export function OverviewTab({ report }: OverviewTabProps) {
 
   return (
     <div className="space-y-6">
-      {/* Deterministic Recruiter-Signal Pillar KPI Strip (no LLM-invented scores) */}
-      {report.recruiterScore && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {report.recruiterScore.pillars.map((pillar) => (
-            <div
-              key={pillar.key}
-              className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-4"
-            >
-              <span className="line-clamp-1 text-xs font-medium text-zinc-400">
-                {pillar.label}
-              </span>
-              <div className="mt-2 flex items-baseline gap-1">
-                <span className="font-mono text-2xl font-bold text-white tabular-nums">
-                  {pillar.score}
-                </span>
-                <span className="font-mono text-xs text-zinc-500">/{pillar.max}</span>
-              </div>
-              <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-zinc-800">
-                <div
-                  className="h-full rounded-full bg-emerald-500"
-                  style={{ width: `${pillar.percent}%` }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
       {/* Recruiter First Impression + Full Assessment */}
       <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
