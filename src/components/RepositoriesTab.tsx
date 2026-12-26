@@ -52,6 +52,10 @@ export function RepositoriesTab({ report }: RepositoriesTabProps) {
     () => new Map<string, FlagshipRepoInspection>(flagships.map((f) => [f.full_name, f])),
     [flagships],
   );
+  const flagshipRankMap = useMemo(
+    () => new Map<string, number>(flagships.map((f, idx) => [f.full_name, idx])),
+    [flagships],
+  );
 
   const aiRatingsMap = useMemo(
     () => new Map((ai?.repoRatings ?? []).map((r) => [r.name.toLowerCase(), r])),
@@ -90,16 +94,16 @@ export function RepositoriesTab({ report }: RepositoriesTabProps) {
 
     return [...filtered].sort((a, b) => {
       if (sortBy === "flagship") {
-        const af = inspectionMap.has(a.full_name) ? 1 : 0;
-        const bf = inspectionMap.has(b.full_name) ? 1 : 0;
-        if (bf !== af) return bf - af;
+        const ar = flagshipRankMap.get(a.full_name) ?? Number.MAX_SAFE_INTEGER;
+        const br = flagshipRankMap.get(b.full_name) ?? Number.MAX_SAFE_INTEGER;
+        if (ar !== br) return ar - br;
         return new Date(b.pushed_at).getTime() - new Date(a.pushed_at).getTime();
       }
       if (sortBy === "stars") return b.stargazers_count - a.stargazers_count;
       if (sortBy === "size") return b.size - a.size;
       return new Date(b.pushed_at).getTime() - new Date(a.pushed_at).getTime();
     });
-  }, [github.repos, inspectionMap, filter, mode, sortBy]);
+  }, [github.repos, inspectionMap, flagshipRankMap, filter, mode, sortBy]);
 
   return (
     <div className="space-y-6">

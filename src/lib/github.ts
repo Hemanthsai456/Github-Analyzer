@@ -222,33 +222,152 @@ function analyzeProfileReadme(username: string, text: string | null): ProfileRea
   };
 }
 
-function selectFlagshipRepos(repos: GitHubRepo[], username: string): GitHubRepo[] {
+function normalizeUrlForCompare(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed) return "";
+  try {
+    const u = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    return `${u.hostname.replace(/^www\./, "")}${u.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return trimmed.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
+  }
+}
+
+function isNonProjectRepo(
+  repo: GitHubRepo,
+  username: string,
+  profileBlog?: string | null,
+): boolean {
+  const name = repo.name.toLowerCase();
+  const user = username.toLowerCase();
+  const desc = (repo.description ?? "").toLowerCase();
+
+  // Profile README repo, org meta repo, or GitHub Pages site
+  if (name === user || name === ".github" || name.endsWith(".github.io")) return true;
+
+  // Obvious portfolio / personal-site / CV / linktree repo names
+  if (
+    /^(my[-_ ]?)?(portfolio|personal[-_ ]?(website|site|page)|resume|cv|bio|linktree|links|about[-_ ]?me|profile|test|testing|temp|tmp|demo|example|hello[-_ ]?world)([-_ ]?(website|site|v?\d+|app|web|page))?$/i.test(
+      repo.name,
+    )
+  ) {
+    return true;
+  }
+
+  // Non-project utility/meta/practice repos (dotfiles, awesome lists, DSA/notes, sandboxes)
+  if (
+    /(^|[-_.])(dotfiles|awesome|cheatsheet|notes|bookmarks|leetcode|hackerrank|codeforces|dsa|advent[-_]?of[-_]?code|sandbox|playground|scratch|practice|profile[-_]?readme|github[-_]?profile)([-_.]|$)/i.test(
+      repo.name,
+    )
+  ) {
+    return true;
+  }
+
+  // Non-project topics
+  const topics = (repo.topics ?? []).map((t) => t.toLowerCase());
+  if (
+    topics.some((t) =>
+      ["portfolio", "personal-website", "dotfiles", "awesome-list", "github-profile", "resume", "leetcode", "config"].includes(t),
+    )
+  ) {
+    return true;
+  }
+
+  // Tiny or language-less repos (e.g. markdown lists, empty stubs)
+  if (repo.size < 15 || !repo.language) {
+    return true;
+  }
+
+  // Homepage matches profile.blog AND repo hints at being a personal site/portfolio
+  const blogNorm = normalizeUrlForCompare(profileBlog);
+  const homeNorm = normalizeUrlForCompare(repo.homepage);
+  const personalHint =
+    /\b(portfolio|personal|resume|cv|about me|homepage|linktree|website)\b/i.test(
+      `${name} ${desc}`,
+    );
+  if (blogNorm && homeNorm && blogNorm === homeNorm && personalHint) {
+    return true;
+  }
+
+  // Explicit personal portfolio / resume description
+  if (
+    /\b(my personal (portfolio|website|site)|developer portfolio|portfolio website|personal resume|online cv|personal linktree)\b/i.test(
+      desc,
+    )
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function selectFlagshipRepos(
+  repos: GitHubRepo[],
+  username: string,
+  profileBlog?: string | null,
+  pinnedRepoNames: string[] = [],
+): GitHubRepo[] {
   const now = Date.now();
-  const candidates = repos.filter(
-    (r) => !r.archived && !r.fork && r.name.toLowerCase() !== username.toLowerCase(),
+  const pinnedSet = new Set(pinnedRepoNames.map((n) => n.toLowerCase()));
+  const baseCandidates = repos.filter(
+    (r) =>
+      !r.archived &&
+      !r.fork &&
+      r.name.toLowerCase() !== username.toLowerCase() &&
+      !r.name.toLowerCase().endsWith(".github.io"),
+  );
+  const projectCandidates = baseCandidates.filter(
+    (r) => !isNonProjectRepo(r, username, profileBlog),
   );
 
-  const scored = candidates.map((r) => {
-    const lifespanDays = Math.max(
-      0,
-      (new Date(r.pushed_at).getTime() - new Date(r.created_at).getTime()) / 86400000,
-    );
-    const daysSincePush = Math.max(0, (now - new Date(r.pushed_at).getTime()) / 86400000);
-    const substance =
-      Math.min(40, Math.log10(Math.max(1, r.size)) * 14) +
-      Math.min(25, lifespanDays * 0.25) +
-      (r.has_readme ? 15 : 0) +
-      (r.description && r.description.trim().length > 8 ? 8 : 0) +
-      (r.homepage ? 7 : 0) +
-      (daysSincePush <= 365 ? 5 : 0) +
-      Math.min(10, Math.log2(r.stargazers_count + 1) * 2);
-    return { repo: r, substance };
-  });
+  // Rank balances repo care ("taken care of"), recency (so strong new projects
+  // are never missed), and a soft reference boost for pinned repos without
+  // fixating on pins alone. Lifespan is capped low to avoid favoring old repos.
+  const rank = (list: GitHubRepo[]) =>
+    list
+      .map((r) => {
+        const lifespanDays = Math.max(
+          0,
+          (new Date(r.pushed_at).getTime() - new Date(r.created_at).getTime()) / 86400000,
+        );
+        const daysSincePush = Math.max(0, (now - new Date(r.pushed_at).getTime()) / 86400000);
+        const spdx = r.license?.spdx_id ?? "";
+        const hasOsiLicense = !!spdx && spdx !== "NOASSERTION" && spdx !== "NONE";
+        const readmeLen = r.readme_excerpt?.trim().length ?? 0;
+        const topicCount = r.topics?.length ?? 0;
 
-  return scored
-    .sort((a, b) => b.substance - a.substance)
-    .slice(0, 6)
-    .map((x) => x.repo);
+        const recencyPts =
+          daysSincePush <= 90 ? 12 : daysSincePush <= 180 ? 8 : daysSincePush <= 365 ? 5 : 0;
+        const readmePts = r.has_readme ? (readmeLen >= 250 ? 20 : 15) : 0;
+        const topicPts = topicCount >= 2 ? 8 : topicCount === 1 ? 4 : 0;
+        const pinnedBoost = pinnedSet.has(r.name.toLowerCase()) ? 12 : 0;
+
+        const substance =
+          readmePts +
+          (r.description && r.description.trim().length > 8 ? 10 : 0) +
+          topicPts +
+          (r.homepage ? 7 : 0) +
+          (hasOsiLicense ? 5 : 0) +
+          recencyPts +
+          pinnedBoost +
+          (r.language ? 5 : 0) +
+          Math.min(18, Math.log10(Math.max(1, r.size)) * 7) +
+          Math.min(8, lifespanDays * 0.15) +
+          Math.min(8, Math.log2(r.stargazers_count + 1) * 1.5);
+
+        return { repo: r, substance };
+      })
+      .sort((a, b) => b.substance - a.substance)
+      .map((x) => x.repo);
+
+  const primary = rank(projectCandidates).slice(0, 6);
+  if (primary.length >= 3) return primary;
+
+  // Backfill for sparse accounts with fewer than 3 project repos.
+  const used = new Set(primary.map((r) => r.full_name));
+  const fallback = rank(baseCandidates.filter((r) => !used.has(r.full_name)));
+  return [...primary, ...fallback].slice(0, 6);
 }
 
 function analyzeTreePaths(paths: string[]) {
@@ -755,11 +874,11 @@ export async function fetchGitHubData(
   const privateAggregate =
     isSelfAnalysis && options.includePrivateAggregate
       ? {
-          privateRepoCount: privateRepos.length,
-          privateActiveLast90d: privateRepos.filter(
-            (r) => Date.now() - new Date(r.pushed_at).getTime() < 90 * 86400000,
-          ).length,
-        }
+        privateRepoCount: privateRepos.length,
+        privateActiveLast90d: privateRepos.filter(
+          (r) => Date.now() - new Date(r.pushed_at).getTime() < 90 * 86400000,
+        ).length,
+      }
       : null;
 
   const publicRepos = rawRepos.filter((r) => r.private !== true);
@@ -796,27 +915,34 @@ export async function fetchGitHubData(
     (await fetchRawReadme(`${username}/${username}`));
   const profileReadme = analyzeProfileReadme(username, profileReadmeText);
 
-  const flagshipCandidates = selectFlagshipRepos(repos, username);
-  let rateLimitedPartial = false;
-
-  // Run v2.0 inspections in parallel (skip heavy calls if no token and lots of repos? Keep lightweight).
-  const [contributingForks, collabResult, graphqlWindow, flagshipResults] = await Promise.all([
+  // Fetch forks, collaboration, and GraphQL window first so pinnedRepoNames
+  // can inform flagship selection as a soft reference boost.
+  const [contributingForks, collabResult, graphqlWindow] = await Promise.all([
     fetchContributingForks(forks, username, headers, useUserToken),
     fetchCollaborationSignals(username, headers, useUserToken),
     token ? fetchGraphQLWindow(username, headers, useUserToken) : Promise.resolve(null),
-    Promise.all(
-      flagshipCandidates.map((r) =>
-        inspectFlagshipRepo(
-          r,
-          username,
-          fullReadmeMap.get(r.full_name) ?? null,
-          headers,
-          useUserToken,
-          false,
-        ),
+  ]);
+
+  const flagshipCandidates = selectFlagshipRepos(
+    repos,
+    username,
+    profile.blog,
+    graphqlWindow?.pinnedRepoNames ?? [],
+  );
+  let rateLimitedPartial = false;
+
+  const flagshipResults = await Promise.all(
+    flagshipCandidates.map((r) =>
+      inspectFlagshipRepo(
+        r,
+        username,
+        fullReadmeMap.get(r.full_name) ?? null,
+        headers,
+        useUserToken,
+        false,
       ),
     ),
-  ]);
+  );
 
   if (collabResult.rateLimited || flagshipResults.some((x) => x.rateLimited)) {
     rateLimitedPartial = true;
