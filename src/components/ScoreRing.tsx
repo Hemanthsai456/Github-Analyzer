@@ -1,15 +1,87 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { GitScoreResult, RecruiterScoreResult } from "@/lib/types";
-import { AlertTriangle, ExternalLink, Info, ShieldCheck, ShieldQuestion } from "lucide-react";
+import { AlertTriangle, ExternalLink, Info, ShieldCheck, ShieldQuestion, X } from "lucide-react";
 
 interface ScoreProps {
   gitScore: GitScoreResult;
   recruiterScore?: RecruiterScoreResult;
 }
 
+const SCORE_BANDS = [
+  {
+    range: "80-100%",
+    pts: "800-1000",
+    min: 80,
+    max: 100,
+    label: "Very Strong Public Evidence",
+    note: "Consistent tests/CI, validated external PRs/reviews, and end-to-end depth.",
+  },
+  {
+    range: "60-79%",
+    pts: "600-799",
+    min: 60,
+    max: 79,
+    label: "Strong Public Evidence",
+    note: "Multiple pillars show clear engineering craft and sustained ownership.",
+  },
+  {
+    range: "40-59%",
+    pts: "400-599",
+    min: 40,
+    max: 59,
+    label: "Moderate / Developing Signal",
+    note: "Solid foundation; tests, passing CI, or external PRs raise signal fastest.",
+  },
+  {
+    range: "20-39%",
+    pts: "200-399",
+    min: 20,
+    max: 39,
+    label: "Early Public Signal",
+    note: "Limited observable hygiene or third-party validation visible publicly.",
+  },
+  {
+    range: "0-19%",
+    pts: "0-199",
+    min: 0,
+    max: 19,
+    label: "Minimal Public Signal",
+    note: "Sparse public repos (very common for private-company engineers).",
+  },
+];
+
 export function ScoreSummaryCard({ gitScore, recruiterScore }: ScoreProps) {
+  const [guideOpen, setGuideOpen] = useState(false);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!guideOpen) return;
+
+    const onPointerDown = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (popoverRef.current?.contains(target)) return;
+      if (triggerRef.current?.contains(target)) return;
+      setGuideOpen(false);
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setGuideOpen(false);
+    };
+
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("touchstart", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("touchstart", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [guideOpen]);
+
   if (recruiterScore) {
     const isInsufficient = recruiterScore.status === "INSUFFICIENT_PUBLIC_DATA";
     const circumference = 2 * Math.PI * 52;
@@ -25,7 +97,24 @@ export function ScoreSummaryCard({ gitScore, recruiterScore }: ScoreProps) {
           : "border-zinc-700 bg-zinc-800/70 text-zinc-300";
 
     return (
-      <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 sm:flex-row sm:gap-8">
+      <div className="relative flex h-full flex-col items-center justify-center rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 sm:flex-row sm:gap-8">
+        {/* Info (i) icon button in top-right corner */}
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setGuideOpen((v) => !v)}
+          title="Score band guide"
+          aria-label="Toggle score band guide"
+          aria-expanded={guideOpen}
+          className={`absolute right-4 top-4 rounded-full p-1 transition-colors ${
+            guideOpen
+              ? "bg-emerald-500/15 text-emerald-400"
+              : "text-zinc-400 hover:bg-zinc-800 hover:text-emerald-400"
+          }`}
+        >
+          <Info className="h-4 w-4" />
+        </button>
+
         <div className="relative h-36 w-36 shrink-0">
           <svg className="h-full w-full -rotate-90" viewBox="0 0 120 120">
             <circle
@@ -88,6 +177,77 @@ export function ScoreSummaryCard({ gitScore, recruiterScore }: ScoreProps) {
             {recruiterScore.evidenceProfile.summary}
           </p>
         </div>
+
+        {/* Click-triggered research-based score guide (right side on wide screens, below on smaller) */}
+        {guideOpen && (
+          <div
+            ref={popoverRef}
+            className="absolute left-1/2 top-full z-50 mt-2 w-[min(92vw,360px)] -translate-x-1/2 rounded-2xl border border-zinc-700 bg-zinc-950 p-4 text-left shadow-2xl shadow-black/40 xl:fixed xl:left-auto xl:right-5 xl:top-24 xl:mt-0 xl:w-[320px] xl:translate-x-0"
+            role="dialog"
+            aria-label="Score Band Guide"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-zinc-800 pb-2">
+              <span className="text-xs font-semibold text-white">
+                Score Band Guide (Percent &amp; Points)
+              </span>
+              <button
+                type="button"
+                onClick={() => setGuideOpen(false)}
+                aria-label="Close score band guide"
+                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            {!isInsufficient && (
+              <div className="mt-2">
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
+                  Current: {recruiterScore.total}/1000 ({recruiterScore.percent}%)
+                </span>
+              </div>
+            )}
+
+            <ul className="mt-2.5 space-y-1.5">
+              {SCORE_BANDS.map((band) => {
+                const isCurrent =
+                  !isInsufficient &&
+                  recruiterScore.percent >= band.min &&
+                  recruiterScore.percent <= band.max;
+                return (
+                  <li
+                    key={band.range}
+                    className={`rounded-xl border px-2.5 py-1.5 text-[11px] ${
+                      isCurrent
+                        ? "border-emerald-500/50 bg-emerald-500/10"
+                        : "border-zinc-800/80 bg-zinc-900/50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-zinc-100">{band.label}</span>
+                      <span className="shrink-0 font-mono text-[10px] text-emerald-400">
+                        {band.range} ({band.pts})
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[10px] leading-snug text-zinc-400">
+                      {band.note}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <p className="mt-2.5 rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-1.5 font-mono text-[10px] text-zinc-400">
+              Weights: Craft 350 · Collab 300 · Depth 250 · Nav/Cadence 100
+            </p>
+
+            <p className="mt-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+              <span className="font-semibold">Disclaimer:</span> This indication is based on
+              published research and working hypotheses (Marlow et al., Saha et al., OpenSSF,
+              StarScout). It does not guarantee real recruitment outcomes or hiring signals -
+              private work and interview performance are not visible here.
+            </p>
+          </div>
+        )}
       </div>
     );
   }
